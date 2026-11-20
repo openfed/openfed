@@ -396,11 +396,15 @@ function _openfed_update_130605_fix_extlink_settings() {
  * - Migrate block_content_permissions permissions to their core equivalents
  *   and uninstall the module. Keep the package in composer.json until this
  *   update has run; review "administer blocks" permissions manually.
+ * - Repair legacy media picker and Files view settings in active config.
+ *   Reconcile the site's config export before importing it again.
  */
 function openfed_update_130609() {
   $messages = [];
   $messages[] = _openfed_update_130609_migrate_admin_theme();
   $messages[] = _openfed_update_130609_migrate_block_content_permissions();
+  $messages[] = _openfed_update_130609_repair_media_picker();
+  $messages[] = _openfed_update_130609_repair_files_mime_field();
 
   return implode(' ', array_filter($messages));
 }
@@ -510,6 +514,77 @@ function _openfed_update_130609_migrate_block_content_permissions() {
   return t('Migrated block content permissions for roles: @roles. block_content_permissions has been uninstalled.', [
     '@roles' => $updated_roles ? implode(', ', $updated_roles) : t('none'),
   ]);
+}
+
+/**
+ * Removes unused selection display settings from the media picker.
+ */
+function _openfed_update_130609_repair_media_picker() {
+  $config = \Drupal::configFactory()->getEditable('entity_browser.browser.select_media');
+  if ($config->get('selection_display') !== 'no_display') {
+    return NULL;
+  }
+
+  $settings = $config->get('selection_display_configuration');
+  if ($settings === NULL) {
+    return NULL;
+  }
+  if (!is_array($settings)) {
+    return t('Review the selection display settings in entity_browser.browser.select_media: they are not a mapping and were left unchanged.');
+  }
+
+  $cleaned = array_diff_key($settings, ['view' => TRUE, 'view_display' => TRUE]);
+  if ($cleaned === $settings) {
+    return NULL;
+  }
+
+  $config->set('selection_display_configuration', $cleaned)->save();
+  return t('Removed unused selection display settings from entity_browser.browser.select_media.');
+}
+
+/**
+ * Restores the supported MIME type handler in the Files view.
+ */
+function _openfed_update_130609_repair_files_mime_field() {
+  $config = \Drupal::configFactory()->getEditable('views.view.file_entity_files');
+  $displays = $config->get('display') ?? [];
+  $messages = [];
+  $changed = FALSE;
+  $expected = [
+    'type' => 'file_filemime',
+    'entity_type' => 'file',
+    'entity_field' => 'filemime',
+  ];
+
+  foreach ($displays as $display_id => $display) {
+    foreach ($display['display_options']['fields'] ?? [] as $field_id => $field) {
+      if (($field['plugin_id'] ?? NULL) !== 'file_filemime') {
+        continue;
+      }
+
+      $path = "display.$display_id.display_options.fields.$field_id";
+      if (($field['table'] ?? NULL) !== 'file_managed'
+        || ($field['field'] ?? NULL) !== 'filemime'
+        || ($field['link_to_file'] ?? NULL) !== FALSE
+        || array_replace($expected, array_intersect_key($field, $expected)) !== $expected) {
+        $messages[] = t('Review @path in views.view.file_entity_files: the legacy MIME field has unexpected settings and was left unchanged.', ['@path' => $path]);
+        continue;
+      }
+
+      $field['plugin_id'] = 'field';
+      $field += $expected;
+      unset($field['link_to_file']);
+      $displays[$display_id]['display_options']['fields'][$field_id] = $field;
+      $changed = TRUE;
+      $messages[] = t('Repaired the MIME field at @path in views.view.file_entity_files.', ['@path' => $path]);
+    }
+  }
+
+  if ($changed) {
+    $config->set('display', $displays)->save();
+  }
+
+  return implode(' ', $messages);
 }
 
 /**
