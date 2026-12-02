@@ -116,7 +116,7 @@
                 "Issue #3057943: Set target page URL": "https://www.drupal.org/files/issues/2022-01-20/facets-set_base_path-3057943-25.patch"
             },
             "drupal/field_group": {
-                "Issue #3160987: Form required class missing from horizontal field groups in Claro": "https://git.drupalcode.org/project/field_group/-/merge_requests/108.patch"
+                "Issue #3160987: Form required class missing from horizontal field groups in Claro": "https://www.drupal.org/files/issues/2026-03-27/field-group-required-field-missing-asteriks-3160987-53.patch"
             },
             "drupal/file_encrypt": {
                 "Issue #2946320: Fix download route when installed with the redirect module": "https://www.drupal.org/files/issues/2021-01-12/2946320-6.patch"
