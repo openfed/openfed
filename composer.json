@@ -299,7 +299,7 @@
         "drupal/svg_image": "3.2.5",
         "drupal/taxonomy_access_fix": "4.0.2",
         "drupal/tfa": "1.13",
-        "drupal/tmgmt": "1.19",
+        "drupal/tmgmt": "1.20",
         "drupal/token": "1.17",
         "drupal/token_filter": "^2.2.1",
         "drupal/tour": "^2.0",
