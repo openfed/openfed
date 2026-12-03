@@ -303,7 +303,7 @@
         "drupal/svg_image": "3.2.5",
         "drupal/taxonomy_access_fix": "4.0.2",
         "drupal/tfa": "1.12",
-        "drupal/tmgmt": "1.17",
+        "drupal/tmgmt": "1.20",
         "drupal/token": "1.16",
         "drupal/translatable_menu_link_uri": "2.1.*",
         "drupal/twig_field_value": "2.0.5",
