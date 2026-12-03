@@ -1,6 +1,12 @@
 CHANGELOG
 =========
 
+3 December 2026 - Version 14.0.0-alpha5
+------------------------------
+- Applied a locally maintained Composer patch and refreshed the Page Manager patches.
+- Bumped allowed_formats to 3.0.2 to address SA-CONTRIB-2026-372
+- Bumped tmgmt to 1.20 to address SA-CONTRIB-2026-369
+
 24 November 2026 - Version 14.0.0-alpha4
 ------------------------------
 - Fixed #3221375 Drupal core patch for Drupal 11.4.
