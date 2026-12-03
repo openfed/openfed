@@ -205,7 +205,7 @@
         "drupal/admin_toolbar": "3.6.2",
         "drupal/admin_toolbar_content_languages": "1.0-beta7",
         "drupal/alertbox": "^2.0",
-        "drupal/allowed_formats": "3.0.1",
+        "drupal/allowed_formats": "3.0.2",
         "drupal/anchor_link": "2.7",
         "drupal/antibot": "2.0.4",
         "drupal/append_file_info": "1.1.0",
@@ -375,7 +375,8 @@
             "drupal/console-extend-plugin": true,
             "drupal/core-composer-scaffold": true,
             "dealerdirect/phpcodesniffer-composer-installer": true,
-            "simplesamlphp/composer-xmlprovider-installer": true
+            "simplesamlphp/composer-xmlprovider-installer": true,
+            "symfony/runtime": false
         }
     }
 }
