@@ -1,0 +1,1856 @@
+From 814e67d82e3d7739a4f7f0dd6c1399ee64795161 Mon Sep 17 00:00:00 2001
+From: achap <acha5066@gmail.com>
+Date: Tue, 1 Oct 2024 14:48:16 +1000
+Subject: [PATCH 01/13] Create asymmetric translations test. Don't try and
+ handle entity reference integrity.
+
+---
+ config/schema/inline_entity_form.schema.yml   |   3 +
+ src/Element/InlineEntityForm.php              |   4 +-
+ src/Form/EntityInlineForm.php                 |  57 ++++--
+ .../FieldWidget/InlineEntityFormComplex.php   |  26 ++-
+ src/TranslationHelper.php                     |   3 +-
+ ...ield.field.node.ief_test_complex.multi.yml |   3 +-
+ .../install/field.storage.node.multi.yml      |   2 +-
+ ...content_settings.node.ief_test_complex.yml |   2 +-
+ .../FunctionalJavascript/TranslationTest.php  | 182 +++++++++++++++++-
+ 9 files changed, 249 insertions(+), 33 deletions(-)
+
+diff --git a/config/schema/inline_entity_form.schema.yml b/config/schema/inline_entity_form.schema.yml
+index 2d7a8f2..5de578a 100644
+--- a/config/schema/inline_entity_form.schema.yml
++++ b/config/schema/inline_entity_form.schema.yml
+@@ -66,6 +66,9 @@ field.widget.settings.inline_entity_form_complex:
+     allow_duplicate:
+       type: boolean
+       label: "Allow duplicate"
++    allow_asymmetric_translation:
++      type: boolean
++      label: "Allow asymmetric translation"
+     collapsible:
+       type: boolean
+       label: "Collapsible"
+diff --git a/src/Element/InlineEntityForm.php b/src/Element/InlineEntityForm.php
+index e719c51..7a882c5 100644
+--- a/src/Element/InlineEntityForm.php
++++ b/src/Element/InlineEntityForm.php
+@@ -133,9 +133,9 @@ class InlineEntityForm extends RenderElement {
+     }
+     // Prepare the entity form and the entity itself for translating.
+     $entity_form['#entity'] = TranslationHelper::prepareEntity($entity_form['#entity'], $form_state);
+-    $entity_form['#translating'] = TranslationHelper::isTranslating($form_state) && $entity_form['#entity']->isTranslatable();
++	  $entity_form['#translating'] = TranslationHelper::isTranslating($form_state) && $entity_form['#entity']->isTranslatable();
+ 
+-    // Handle revisioning if the entity supports it.
++	  // Handle revisioning if the entity supports it.
+     if ($entity_type->isRevisionable() && $entity_form['#revision']) {
+       $entity_form['#entity']->setNewRevision($entity_form['#revision']);
+ 
+diff --git a/src/Form/EntityInlineForm.php b/src/Form/EntityInlineForm.php
+index c8e658e..8a09db3 100644
+--- a/src/Form/EntityInlineForm.php
++++ b/src/Form/EntityInlineForm.php
+@@ -2,16 +2,21 @@
+ 
+ namespace Drupal\inline_entity_form\Form;
+ 
++use Drupal\Component\Datetime\TimeInterface;
+ use Drupal\Core\Entity\ContentEntityInterface;
+ use Drupal\Core\Entity\ContentEntityTypeInterface;
+ use Drupal\Core\Entity\Entity\EntityFormDisplay;
++use Drupal\Core\Entity\EntityChangedInterface;
+ use Drupal\Core\Entity\EntityFieldManagerInterface;
+ use Drupal\Core\Entity\EntityInterface;
+ use Drupal\Core\Entity\EntityTypeInterface;
+ use Drupal\Core\Entity\EntityTypeManagerInterface;
++use Drupal\Core\Entity\FieldableEntityInterface;
++use Drupal\Core\Entity\TranslatableInterface;
+ use Drupal\Core\Extension\ModuleHandlerInterface;
+ use Drupal\Core\Field\WidgetBase;
+ use Drupal\Core\Form\FormStateInterface;
++use Drupal\Core\Language\LanguageManagerInterface;
+ use Drupal\Core\Render\Element;
+ use Drupal\Core\StringTranslation\StringTranslationTrait;
+ use Drupal\Core\Theme\ThemeManagerInterface;
+@@ -61,21 +66,25 @@ class EntityInlineForm implements InlineFormInterface {
+    */
+   protected $themeManager;
+ 
+-  /**
+-   * Constructs the inline entity form controller.
+-   *
+-   * @param \Drupal\Core\Entity\EntityFieldManagerInterface $entity_field_manager
+-   *   The entity field manager.
+-   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
+-   *   The entity type manager.
+-   * @param \Drupal\Core\Extension\ModuleHandlerInterface $module_handler
+-   *   The module handler.
+-   * @param \Drupal\Core\Entity\EntityTypeInterface $entity_type
+-   *   The entity type.
+-   * @param \Drupal\Core\Theme\ThemeManagerInterface $theme_manager
+-   *   The theme manager.
+-   */
+-  public function __construct(EntityFieldManagerInterface $entity_field_manager, EntityTypeManagerInterface $entity_type_manager, ModuleHandlerInterface $module_handler, EntityTypeInterface $entity_type, ThemeManagerInterface $theme_manager) {
++	/**
++	 * Constructs the inline entity form controller.
++	 *
++	 * @param \Drupal\Core\Entity\EntityFieldManagerInterface $entity_field_manager
++	 *   The entity field manager.
++	 * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
++	 *   The entity type manager.
++	 * @param \Drupal\Core\Extension\ModuleHandlerInterface $module_handler
++	 *   The module handler.
++	 * @param \Drupal\Core\Entity\EntityTypeInterface $entity_type
++	 *   The entity type.
++	 * @param \Drupal\Core\Theme\ThemeManagerInterface $theme_manager
++	 *   The theme manager.
++	 * @param \Drupal\Core\Language\LanguageManagerInterface $languageManager
++	 *   The language manager service.
++	 * @param \Drupal\Component\Datetime\TimeInterface $time
++	 *   The time service.
++	 */
++  public function __construct(EntityFieldManagerInterface $entity_field_manager, EntityTypeManagerInterface $entity_type_manager, ModuleHandlerInterface $module_handler, EntityTypeInterface $entity_type, ThemeManagerInterface $theme_manager, protected LanguageManagerInterface $languageManager, protected TimeInterface $time) {
+     $this->entityFieldManager = $entity_field_manager;
+     $this->entityTypeManager = $entity_type_manager;
+     $this->moduleHandler = $module_handler;
+@@ -92,7 +101,9 @@ class EntityInlineForm implements InlineFormInterface {
+       $container->get('entity_type.manager'),
+       $container->get('module_handler'),
+       $entity_type,
+-      $container->get('theme.manager')
++      $container->get('theme.manager'),
++	    $container->get('language_manager'),
++	    $container->get('datetime.time')
+     );
+   }
+ 
+@@ -295,7 +306,19 @@ class EntityInlineForm implements InlineFormInterface {
+    * {@inheritdoc}
+    */
+   public function save(EntityInterface $entity) {
+-    return $entity->save();
++		// Make sure that if an inline entity is
++	  // a new translation it also receives its own
++	  // changed and created timestamp rather than the
++	  // values of the entity it was translated from.
++		if ($entity instanceof TranslatableInterface && $entity->isTranslatable() && $entity->isNewTranslation()) {
++			if ($entity instanceof EntityChangedInterface) {
++				$entity->setChangedTime($this->time->getRequestTime());
++				if ($entity instanceof FieldableEntityInterface && $entity->hasField('created')) {
++					$entity->set('created', $this->time->getRequestTime());
++				}
++			}
++		}
++    $entity->save();
+   }
+ 
+   /**
+diff --git a/src/Plugin/Field/FieldWidget/InlineEntityFormComplex.php b/src/Plugin/Field/FieldWidget/InlineEntityFormComplex.php
+index 823f80e..6ad1760 100644
+--- a/src/Plugin/Field/FieldWidget/InlineEntityFormComplex.php
++++ b/src/Plugin/Field/FieldWidget/InlineEntityFormComplex.php
+@@ -122,6 +122,7 @@ class InlineEntityFormComplex extends InlineEntityFormBase implements ContainerF
+       'removed_reference' => self::REMOVED_OPTIONAL,
+       'match_operator' => 'CONTAINS',
+       'allow_duplicate' => FALSE,
++	    'allow_asymmetric_translation' => FALSE,
+     ];
+ 
+     return $defaults;
+@@ -163,6 +164,15 @@ class InlineEntityFormComplex extends InlineEntityFormBase implements ContainerF
+       '#default_value' => $this->getSetting('allow_duplicate'),
+     ];
+ 
++	  // Allow setting only for translatable fields.
++	  if ($this->fieldDefinition->isTranslatable()) {
++		  $element['allow_asymmetric_translation'] = [
++			  '#type' => 'checkbox',
++			  '#title' => $this->t('Allow user to make asymmetric translation'),
++			  '#default_value' => $this->getSetting('allow_asymmetric_translation'),
++			];
++		}
++
+     $description = $this->t('Select whether a @child should be deleted altogether if removed as a reference here.<br />
+     <em>Delete always</em> is recommended whenever each @child is exclusively managed within a single @parent without creating new revisions.<br />
+     Otherwise <em>Keep always</em> is the safest.', [
+@@ -212,6 +222,10 @@ class InlineEntityFormComplex extends InlineEntityFormBase implements ContainerF
+       $summary[] = $this->t('@label can not be duplicated.', ['@label' => $labels['plural']]);
+     }
+ 
++	  if ($this->getSetting('allow_asymmetric_translation')) {
++			$summary[] = $this->t('@label can have asymmetric translations.', ['@label' => $labels['plural']]);
++		}
++
+     switch ($this->getSetting('removed_reference')) {
+       case self::REMOVED_KEEP:
+         $summary[] = $this->t('Always keep unreferenced @label.', ['@label' => $labels['plural']]);
+@@ -260,6 +274,7 @@ class InlineEntityFormComplex extends InlineEntityFormBase implements ContainerF
+    * {@inheritdoc}
+    */
+   public function formElement(FieldItemListInterface $items, $delta, array $element, array &$form, FormStateInterface $form_state) {
++    $langcode = \Drupal::languageManager()->getCurrentLanguage()->getId();
+     $target_type = $this->getFieldSetting('target_type');
+     // Get the entity type labels for the UI strings.
+     $labels = $this->getEntityTypeLabels();
+@@ -289,7 +304,8 @@ class InlineEntityFormComplex extends InlineEntityFormBase implements ContainerF
+       '#suffix' => '</div>',
+       '#ief_id' => $this->getIefId(),
+       '#ief_root' => TRUE,
+-      '#translating' => $this->isTranslating($form_state),
++	    '#translating' => $this->isTranslating($form_state),
++      '#allow_asymmetric_translation' => $this->getSetting('allow_asymmetric_translation'),
+       '#field_title' => $this->fieldDefinition->getLabel(),
+       '#after_build' => [
+         [get_class($this), 'removeTranslatabilityClue'],
+@@ -514,7 +530,7 @@ class InlineEntityFormComplex extends InlineEntityFormBase implements ContainerF
+             '#ief_row_delta' => $key,
+             '#ief_row_form' => 'remove',
+             // It's OK to set #access when creating the whole element.
+-            '#access' => !$element['#translating'],
++            '#access' => !$element['#translating'] || $element['#translating'] && $element['#allow_asymmetric_translation'],
+           ];
+         }
+       }
+@@ -522,7 +538,7 @@ class InlineEntityFormComplex extends InlineEntityFormBase implements ContainerF
+ 
+     // When in translation, the widget only supports editing (translating)
+     // already added entities, so there's no need to show the rest.
+-    if ($element['#translating']) {
++    if ($element['#translating'] && !$element['#allow_asymmetric_translation']) {
+       if (empty($entities)) {
+         // There are no entities available for translation, hide the widget.
+         // Safely restrict access. Entity cacheability already set.
+@@ -719,7 +735,7 @@ class InlineEntityFormComplex extends InlineEntityFormBase implements ContainerF
+     $this->setIefId($ief_id);
+     $widget_state = &$form_state->get(['inline_entity_form', $ief_id]);
+     foreach ($widget_state['entities'] as $key => $value) {
+-      $changed = TranslationHelper::updateEntityLangcode($value['entity'], $form_state);
++			$changed = TranslationHelper::updateEntityLangcode($value['entity'], $form_state);
+       if ($changed) {
+         $widget_state['entities'][$key]['entity'] = $value['entity'];
+         $widget_state['entities'][$key]['needs_save'] = TRUE;
+@@ -928,7 +944,7 @@ class InlineEntityFormComplex extends InlineEntityFormBase implements ContainerF
+     if (!empty($entity_id) && $this->getSetting('removed_reference') === self::REMOVED_OPTIONAL && $entity->access('delete')) {
+       $form['delete'] = [
+         '#type' => 'checkbox',
+-        '#title' => $this->t('Delete this @type_singular from the system.', ['@type_singular' => $labels['singular']]),
++        '#title' => $this->t('Delete this @type_singular from the system. This will also delete its translations.', ['@type_singular' => $labels['singular']]),
+       ];
+     }
+ 
+diff --git a/src/TranslationHelper.php b/src/TranslationHelper.php
+index fd5d88c..a3b307b 100644
+--- a/src/TranslationHelper.php
++++ b/src/TranslationHelper.php
+@@ -80,8 +80,7 @@ class TranslationHelper {
+ 
+     $entity_langcode = $entity->language()->getId();
+     if ($entity_langcode != $form_langcode && !$entity->hasTranslation($form_langcode)) {
+-      $langcode_key = $entity->getEntityType()->getKey('langcode');
+-      $entity->set($langcode_key, $form_langcode);
++			$entity->addTranslation($form_langcode, $entity->toArray());
+       $changed = TRUE;
+     }
+ 
+diff --git a/tests/modules/inline_entity_form_test/config/install/field.field.node.ief_test_complex.multi.yml b/tests/modules/inline_entity_form_test/config/install/field.field.node.ief_test_complex.multi.yml
+index 389fce7..f0a1f54 100644
+--- a/tests/modules/inline_entity_form_test/config/install/field.field.node.ief_test_complex.multi.yml
++++ b/tests/modules/inline_entity_form_test/config/install/field.field.node.ief_test_complex.multi.yml
+@@ -5,6 +5,7 @@ dependencies:
+     - field.storage.node.multi
+     - node.type.ief_reference_type
+     - node.type.ief_test_custom
++    - node.type.ief_test_complex
+   module:
+     - inline_entity_form_test
+   enforced:
+@@ -17,7 +18,7 @@ bundle: ief_test_complex
+ label: Multiple nodes
+ description: 'Reference multiple nodes. A complex widget on [site:name].'
+ required: true
+-translatable: false
++translatable: true
+ default_value: {  }
+ default_value_callback: ''
+ settings:
+diff --git a/tests/modules/inline_entity_form_test/config/install/field.storage.node.multi.yml b/tests/modules/inline_entity_form_test/config/install/field.storage.node.multi.yml
+index c8fc0fd..0436d01 100644
+--- a/tests/modules/inline_entity_form_test/config/install/field.storage.node.multi.yml
++++ b/tests/modules/inline_entity_form_test/config/install/field.storage.node.multi.yml
+@@ -16,6 +16,6 @@ settings:
+ module: core
+ locked: false
+ cardinality: -1
+-translatable: false
++translatable: true
+ indexes: {  }
+ persist_with_no_fields: false
+diff --git a/tests/modules/inline_entity_form_translation_test/config/install/language.content_settings.node.ief_test_complex.yml b/tests/modules/inline_entity_form_translation_test/config/install/language.content_settings.node.ief_test_complex.yml
+index 7790a43..39c4aec 100644
+--- a/tests/modules/inline_entity_form_translation_test/config/install/language.content_settings.node.ief_test_complex.yml
++++ b/tests/modules/inline_entity_form_translation_test/config/install/language.content_settings.node.ief_test_complex.yml
+@@ -9,7 +9,7 @@ third_party_settings:
+   content_translation:
+     enabled: true
+     bundle_settings:
+-      untranslatable_fields_hide: '0'
++      untranslatable_fields_hide: '1'
+ id: node.ief_test_complex
+ target_entity_type_id: node
+ target_bundle: ief_test_complex
+diff --git a/tests/src/FunctionalJavascript/TranslationTest.php b/tests/src/FunctionalJavascript/TranslationTest.php
+index 2da8b1b..1ae5297 100644
+--- a/tests/src/FunctionalJavascript/TranslationTest.php
++++ b/tests/src/FunctionalJavascript/TranslationTest.php
+@@ -107,10 +107,13 @@ class TranslationTest extends InlineEntityFormTestBase {
+     $page->pressButton('Save');
+     $assert_session->pageTextContains('IEF test complex A node has been created.');
+ 
+-    // Both inline nodes should now be in English.
++    // The German node should now have an additional English translation
++    // and the English node should just have English.
+     $first_inline_node = $this->drupalGetNodeByTitle('Kann ein KÃ¤nguru hÃ¶her als ein Haus springen?');
+     $second_inline_node = $this->drupalGetNodeByTitle('Can a kangaroo jump higher than a house?');
+-    $this->assertSame('en', $first_inline_node->get('langcode')->value, 'The first inline entity has the correct langcode.');
++    $this->assertSame('de', $first_inline_node->get('langcode')->value, 'The first inline entity has the correct langcode.');
++    $this->assertTrue($first_inline_node->hasTranslation('fr'), 'The first inline entity has a fr translation.');
++    $this->assertTrue($first_inline_node->hasTranslation('en'), 'The first inline entity has an en translation.');
+     $this->assertEquals('en', $second_inline_node->get('langcode')->value, 'The second inline entity has the correct langcode.');
+ 
+     // Edit the parent node and change the source language to German.
+@@ -118,12 +121,16 @@ class TranslationTest extends InlineEntityFormTestBase {
+     $this->drupalGet('node/' . $node->id() . '/edit');
+     $page->selectFieldOption('langcode[0][value]', 'de');
+     $page->pressButton('Save');
++    $assert_session->pageTextContains('IEF test complex A node has been updated.');
+ 
+-    // Both inline nodes should now be in German.
++    // The English node should now have a German translation too.
+     $first_inline_node = $this->drupalGetNodeByTitle('Kann ein KÃ¤nguru hÃ¶her als ein Haus springen?', TRUE);
+     $second_inline_node = $this->drupalGetNodeByTitle('Can a kangaroo jump higher than a house?', TRUE);
+     $this->assertSame('de', $first_inline_node->get('langcode')->value, 'The first inline entity has the correct langcode.');
+-    $this->assertSame('de', $second_inline_node->get('langcode')->value, 'The second inline entity has the correct langcode.');
++    $this->assertTrue($first_inline_node->hasTranslation('fr'), 'The first inline entity has a fr translation.');
++    $this->assertTrue($first_inline_node->hasTranslation('en'), 'The first inline entity has an en translation.');
++    $this->assertSame('en', $second_inline_node->get('langcode')->value, 'The second inline entity has the correct langcode.');
++    $this->assertTrue($second_inline_node->hasTranslation('de'), 'The second inline entity has a de translation.');
+ 
+     // Add a German -> French translation of the parent node.
+     $this->drupalGet('node/' . $node->id() . '/translations/add/de/fr');
+@@ -171,6 +178,173 @@ class TranslationTest extends InlineEntityFormTestBase {
+     $second_translation = $second_inline_node->getTranslation('fr');
+     $this->assertEquals('tous les animaux qui sautent', $second_translation->title->value);
+     $this->assertSame('Jacques', $second_translation->first_name->value);
++  }
++
++	/**
++	 * Test asymmetric translations.
++	 */
++  public function testAsymmetricTranslations(): void {
++
++	  // Allow asymmetric translation.
++	  $form_display_storage = $this->container->get('entity_type.manager')->getStorage('entity_form_display');
++	  /** @var \Drupal\Core\Entity\Display\EntityFormDisplayInterface $display */
++	  $display = $form_display_storage->load('node.ief_test_complex.default');
++	  $component = $display->getComponent('multi');
++	  $component['settings']['allow_asymmetric_translation'] = TRUE;
++	  $display->setComponent('multi', $component)->save();
++
++	  $assert_session = $this->assertSession();
++	  $page = $this->getSession()->getPage();
++
++	  // Create inline node 1 in en.
++	  $first_inline_node = Node::create([
++		  'type' => 'ief_reference_type',
++		  'langcode' => 'en',
++		  'title' => 'This is inline node 1',
++      'first_name' => 'John',
++	  ]);
++	  $first_inline_node->save();
++
++	  // Create inline node 2 in en.
++	  $second_inline_node = Node::create([
++		  'type' => 'ief_reference_type',
++		  'langcode' => 'en',
++		  'title' => 'This is inline node 2',
++      'first_name' => 'Jim',
++	  ]);
++	  $second_inline_node->save();
++
++	  // Create inline node 3 in de.
++	  $third_inline_node = Node::create([
++		  'type' => 'ief_reference_type',
++		  'langcode' => 'de',
++		  'title' => 'This is inline node 3',
++      'first_name' => 'Constantin',
++	  ]);
++	  $third_inline_node->save();
++
++	  $this->drupalGet('node/add/ief_test_complex');
++	  $multi_fieldset = $assert_session->elementExists('css', 'fieldset[data-drupal-selector="edit-multi"]');
++
++	  // Reference node 1.
++    $multi_fieldset->pressButton('Add existing node');
++    $this->assertNotEmpty($field = $assert_session->waitForElement('xpath', $this->getXpathForAutoCompleteInput()));
++	  $field->setValue('This is inline node 1 (' . $first_inline_node->id() . ')');
++	  $page->pressButton('Add node');
++	  $this->waitForRowByTitle('This is inline node 1');
++
++		// Reference node 2.
++	  $multi_fieldset->pressButton('Add existing node');
++	  $this->assertNotEmpty($field = $assert_session->waitForElement('xpath', $this->getXpathForAutoCompleteInput()));
++	  $field->setValue('This is inline node 2 (' . $second_inline_node->id() . ')');
++	  $page->pressButton('Add node');
++	  $this->waitForRowByTitle('This is inline node 2');
++
++		// Save the parent node.
++	  $assert_session->elementsCount('css', 'tr.ief-row-entity', 2);
++	  $page->fillField('title[0][value]', 'A node');
++	  $page->selectFieldOption('langcode[0][value]', 'en');
++	  $page->pressButton('Save');
++
++    // Make some initial assertions about the inline entities.
++    $node = $this->drupalGetNodeByTitle('A node');
++    $this->drupalGet('/node/' . $node->id() . '/edit');
++    $this->assertRowByTitle('This is inline node 1');
++    $this->assertRowByTitle('This is inline node 2');
++
++	  // Add an English -> German translation of the parent node.
++	  $this->drupalGet('/node/' . $node->id() . '/translations/add/en/de');
++    $assert_session->elementTextContains('xpath', '//fieldset[@id="edit-multi"]/legend/span', 'Multiple nodes');
++
++    // Confirm that the add and remove buttons are present with enabled
++	  // 'allow_asymmetric_translation' setting.
++	  $this->assertTrue((bool) $this->xpath('//input[@type="submit" and @value="Add new node" and @data-drupal-selector="edit-multi-actions-ief-add"]'), 'Add new node button appears in the table.');
++	  $this->assertTrue((bool) $this->xpath('//input[@type="submit" and @value="Add existing node" and @data-drupal-selector="edit-multi-actions-ief-add-existing"]'), 'Add existing node button appears in the table.');
++	  $this->assertTrue((bool) $this->xpath('//input[@type="submit" and @value="Remove"]'), 'Remove button appears in the table.');
++
++    // Change the title of node 1 for easier identification.
++    $first_nested_title_field_xpath = $this->getXpathForNthInputByLabelText('Title', 2);
++    $first_reference = $this->assertRowByTitle('This is inline node 1');
++    $first_reference->getParent()->pressButton('Edit');
++    $this->assertNotEmpty($update_button = $assert_session->waitForButton('Update node'));
++    $assert_session->elementExists('xpath', $first_nested_title_field_xpath)->setValue("This is inline node 1 (translated)");
++    $update_button->press();
++    $this->waitForRowByTitle("This is inline node 1 (translated)");
++
++    // Change the title of node 2 for easier identification.
++    $second_reference = $this->assertRowByTitle('This is inline node 2');
++    $second_reference->getParent()->pressButton('Edit');
++    $this->assertNotEmpty($update_button = $assert_session->waitForButton('Update node'));
++    $assert_session->elementExists('xpath', $first_nested_title_field_xpath)->setValue("This is inline node 2 (translated)");
++    $update_button->press();
++    $this->waitForRowByTitle("This is inline node 2 (translated)");
++
++    // Test asymmetric translation by referencing node 3.
++	  $multi_fieldset->pressButton('Add existing node');
++		$assert_session->assertWaitOnAjaxRequest();
++	  $this->assertNotEmpty($field = $assert_session->waitForElement('xpath', $this->getXpathForAutoCompleteInput()));
++	  $field->setValue('This is inline node 3 (' . $third_inline_node->id() . ')');
++	  $page->pressButton('Add node');
++	  $this->waitForRowByTitle('This is inline node 3');
++
++    // Save the page so that translations get created.
++    $page->pressButton('Save (this translation)');
++
++    // Now revisit the page and test asymmetric translation
++    // by removing node 1 from this translation.
++    $this->drupalGet('/de/node/' . $node->id() . '/edit');
++    $multi_fieldset->pressButton('Remove');
++    $this->assertTrue($assert_session->waitForText('Are you sure you want to remove This is inline node 1 (translated)?'));
++    $multi_fieldset->pressButton('Remove');
++    $assert_session->assertWaitOnAjaxRequest();
++
++    $assert_session->elementsCount('css', 'tr.ief-row-entity', 2);
++	  $this->assertRowByTitle('This is inline node 2 (translated)');
++		$this->assertRowByTitle('This is inline node 3');
++
++    // Re-save the page so the entity gets removed
++    // from this translation.
++    $page->pressButton('Save (this translation)');
++
++	  $this->drupalGet('/node/' . $node->id() . '/edit');
++
++    $node1 = $this->drupalGetNodeByTitle('This is inline node 1');
++    $this->assertNotEmpty($node1);
++    $this->assertEquals('en', $node1->language()->getId());
++    $this->assertTrue($node1->hasTranslation('de'));
++
++    $node2 = $this->drupalGetNodeByTitle('This is inline node 2');
++    $this->assertNotEmpty($node2);
++    $this->assertEquals('en', $node2->language()->getId());
++    $this->assertTrue($node2->hasTranslation('de'));
++
++    $node3 = $this->drupalGetNodeByTitle('This is inline node 3');
++    $this->assertNotEmpty($node3);
++    $this->assertEquals('de', $node3->language()->getId());
++    $this->assertFalse($node3->hasTranslation('en'));
++
++    $assert_session->elementsCount('css', 'tr.ief-row-entity', 2);
++    $this->assertRowByTitle('This is inline node 1');
++	  $this->assertRowByTitle('This is inline node 2');
++
++    // Test asymmetric translation by removing node 2
++    // completely from the system.
++    $this->drupalGet('/de/node/' . $node->id() . '/edit');
++
++    $multi_fieldset->pressButton('Remove');
++    $this->assertTrue($assert_session->waitForText('Are you sure you want to remove This is inline node 2 (translated)?'));
++    $multi_fieldset->checkField('Delete this node from the system. This will also delete its translations.');
++    $multi_fieldset->pressButton('Remove');
++    $assert_session->assertWaitOnAjaxRequest();
++
++    $assert_session->elementsCount('css', 'tr.ief-row-entity', 1);
++    $this->assertRowByTitle('This is inline node 3');
++
++    $page->pressButton('Save (this translation)');
++
++    $node2 = $this->drupalGetNodeByTitle('This is inline node 2', TRUE);
++    $this->assertEmpty($node2);
++
+   }
+ 
+ }
+-- 
+GitLab
+
+
+From 27b8da766b4e1ecad02c706a53c54ae92b0394c4 Mon Sep 17 00:00:00 2001
+From: achap <acha5066@gmail.com>
+Date: Tue, 1 Oct 2024 15:04:39 +1000
+Subject: [PATCH 02/13] Codesniff fix
+
+---
+ src/Element/InlineEntityForm.php              |   4 +-
+ src/Form/EntityInlineForm.php                 |  64 ++++----
+ .../FieldWidget/InlineEntityFormComplex.php   |  29 ++--
+ src/TranslationHelper.php                     |   2 +-
+ .../FunctionalJavascript/TranslationTest.php  | 144 +++++++++---------
+ 5 files changed, 121 insertions(+), 122 deletions(-)
+
+diff --git a/src/Element/InlineEntityForm.php b/src/Element/InlineEntityForm.php
+index 7a882c5..e719c51 100644
+--- a/src/Element/InlineEntityForm.php
++++ b/src/Element/InlineEntityForm.php
+@@ -133,9 +133,9 @@ class InlineEntityForm extends RenderElement {
+     }
+     // Prepare the entity form and the entity itself for translating.
+     $entity_form['#entity'] = TranslationHelper::prepareEntity($entity_form['#entity'], $form_state);
+-	  $entity_form['#translating'] = TranslationHelper::isTranslating($form_state) && $entity_form['#entity']->isTranslatable();
++    $entity_form['#translating'] = TranslationHelper::isTranslating($form_state) && $entity_form['#entity']->isTranslatable();
+ 
+-	  // Handle revisioning if the entity supports it.
++    // Handle revisioning if the entity supports it.
+     if ($entity_type->isRevisionable() && $entity_form['#revision']) {
+       $entity_form['#entity']->setNewRevision($entity_form['#revision']);
+ 
+diff --git a/src/Form/EntityInlineForm.php b/src/Form/EntityInlineForm.php
+index 8a09db3..bb4a537 100644
+--- a/src/Form/EntityInlineForm.php
++++ b/src/Form/EntityInlineForm.php
+@@ -66,24 +66,24 @@ class EntityInlineForm implements InlineFormInterface {
+    */
+   protected $themeManager;
+ 
+-	/**
+-	 * Constructs the inline entity form controller.
+-	 *
+-	 * @param \Drupal\Core\Entity\EntityFieldManagerInterface $entity_field_manager
+-	 *   The entity field manager.
+-	 * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
+-	 *   The entity type manager.
+-	 * @param \Drupal\Core\Extension\ModuleHandlerInterface $module_handler
+-	 *   The module handler.
+-	 * @param \Drupal\Core\Entity\EntityTypeInterface $entity_type
+-	 *   The entity type.
+-	 * @param \Drupal\Core\Theme\ThemeManagerInterface $theme_manager
+-	 *   The theme manager.
+-	 * @param \Drupal\Core\Language\LanguageManagerInterface $languageManager
+-	 *   The language manager service.
+-	 * @param \Drupal\Component\Datetime\TimeInterface $time
+-	 *   The time service.
+-	 */
++  /**
++   * Constructs the inline entity form controller.
++   *
++   * @param \Drupal\Core\Entity\EntityFieldManagerInterface $entity_field_manager
++   *   The entity field manager.
++   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
++   *   The entity type manager.
++   * @param \Drupal\Core\Extension\ModuleHandlerInterface $module_handler
++   *   The module handler.
++   * @param \Drupal\Core\Entity\EntityTypeInterface $entity_type
++   *   The entity type.
++   * @param \Drupal\Core\Theme\ThemeManagerInterface $theme_manager
++   *   The theme manager.
++   * @param \Drupal\Core\Language\LanguageManagerInterface $languageManager
++   *   The language manager service.
++   * @param \Drupal\Component\Datetime\TimeInterface $time
++   *   The time service.
++   */
+   public function __construct(EntityFieldManagerInterface $entity_field_manager, EntityTypeManagerInterface $entity_type_manager, ModuleHandlerInterface $module_handler, EntityTypeInterface $entity_type, ThemeManagerInterface $theme_manager, protected LanguageManagerInterface $languageManager, protected TimeInterface $time) {
+     $this->entityFieldManager = $entity_field_manager;
+     $this->entityTypeManager = $entity_type_manager;
+@@ -102,8 +102,8 @@ class EntityInlineForm implements InlineFormInterface {
+       $container->get('module_handler'),
+       $entity_type,
+       $container->get('theme.manager'),
+-	    $container->get('language_manager'),
+-	    $container->get('datetime.time')
++        $container->get('language_manager'),
++        $container->get('datetime.time')
+     );
+   }
+ 
+@@ -306,18 +306,18 @@ class EntityInlineForm implements InlineFormInterface {
+    * {@inheritdoc}
+    */
+   public function save(EntityInterface $entity) {
+-		// Make sure that if an inline entity is
+-	  // a new translation it also receives its own
+-	  // changed and created timestamp rather than the
+-	  // values of the entity it was translated from.
+-		if ($entity instanceof TranslatableInterface && $entity->isTranslatable() && $entity->isNewTranslation()) {
+-			if ($entity instanceof EntityChangedInterface) {
+-				$entity->setChangedTime($this->time->getRequestTime());
+-				if ($entity instanceof FieldableEntityInterface && $entity->hasField('created')) {
+-					$entity->set('created', $this->time->getRequestTime());
+-				}
+-			}
+-		}
++    // Make sure that if an inline entity is
++    // a new translation it also receives its own
++    // changed and created timestamp rather than the
++    // values of the entity it was translated from.
++    if ($entity instanceof TranslatableInterface && $entity->isTranslatable() && $entity->isNewTranslation()) {
++      if ($entity instanceof EntityChangedInterface) {
++        $entity->setChangedTime($this->time->getRequestTime());
++        if ($entity instanceof FieldableEntityInterface && $entity->hasField('created')) {
++          $entity->set('created', $this->time->getRequestTime());
++        }
++      }
++    }
+     $entity->save();
+   }
+ 
+diff --git a/src/Plugin/Field/FieldWidget/InlineEntityFormComplex.php b/src/Plugin/Field/FieldWidget/InlineEntityFormComplex.php
+index 6ad1760..efca90f 100644
+--- a/src/Plugin/Field/FieldWidget/InlineEntityFormComplex.php
++++ b/src/Plugin/Field/FieldWidget/InlineEntityFormComplex.php
+@@ -122,7 +122,7 @@ class InlineEntityFormComplex extends InlineEntityFormBase implements ContainerF
+       'removed_reference' => self::REMOVED_OPTIONAL,
+       'match_operator' => 'CONTAINS',
+       'allow_duplicate' => FALSE,
+-	    'allow_asymmetric_translation' => FALSE,
++      'allow_asymmetric_translation' => FALSE,
+     ];
+ 
+     return $defaults;
+@@ -164,14 +164,14 @@ class InlineEntityFormComplex extends InlineEntityFormBase implements ContainerF
+       '#default_value' => $this->getSetting('allow_duplicate'),
+     ];
+ 
+-	  // Allow setting only for translatable fields.
+-	  if ($this->fieldDefinition->isTranslatable()) {
+-		  $element['allow_asymmetric_translation'] = [
+-			  '#type' => 'checkbox',
+-			  '#title' => $this->t('Allow user to make asymmetric translation'),
+-			  '#default_value' => $this->getSetting('allow_asymmetric_translation'),
+-			];
+-		}
++    // Allow setting only for translatable fields.
++    if ($this->fieldDefinition->isTranslatable()) {
++      $element['allow_asymmetric_translation'] = [
++        '#type' => 'checkbox',
++        '#title' => $this->t('Allow user to make asymmetric translation'),
++        '#default_value' => $this->getSetting('allow_asymmetric_translation'),
++      ];
++    }
+ 
+     $description = $this->t('Select whether a @child should be deleted altogether if removed as a reference here.<br />
+     <em>Delete always</em> is recommended whenever each @child is exclusively managed within a single @parent without creating new revisions.<br />
+@@ -222,9 +222,9 @@ class InlineEntityFormComplex extends InlineEntityFormBase implements ContainerF
+       $summary[] = $this->t('@label can not be duplicated.', ['@label' => $labels['plural']]);
+     }
+ 
+-	  if ($this->getSetting('allow_asymmetric_translation')) {
+-			$summary[] = $this->t('@label can have asymmetric translations.', ['@label' => $labels['plural']]);
+-		}
++    if ($this->getSetting('allow_asymmetric_translation')) {
++      $summary[] = $this->t('@label can have asymmetric translations.', ['@label' => $labels['plural']]);
++    }
+ 
+     switch ($this->getSetting('removed_reference')) {
+       case self::REMOVED_KEEP:
+@@ -274,7 +274,6 @@ class InlineEntityFormComplex extends InlineEntityFormBase implements ContainerF
+    * {@inheritdoc}
+    */
+   public function formElement(FieldItemListInterface $items, $delta, array $element, array &$form, FormStateInterface $form_state) {
+-    $langcode = \Drupal::languageManager()->getCurrentLanguage()->getId();
+     $target_type = $this->getFieldSetting('target_type');
+     // Get the entity type labels for the UI strings.
+     $labels = $this->getEntityTypeLabels();
+@@ -304,7 +303,7 @@ class InlineEntityFormComplex extends InlineEntityFormBase implements ContainerF
+       '#suffix' => '</div>',
+       '#ief_id' => $this->getIefId(),
+       '#ief_root' => TRUE,
+-	    '#translating' => $this->isTranslating($form_state),
++      '#translating' => $this->isTranslating($form_state),
+       '#allow_asymmetric_translation' => $this->getSetting('allow_asymmetric_translation'),
+       '#field_title' => $this->fieldDefinition->getLabel(),
+       '#after_build' => [
+@@ -735,7 +734,7 @@ class InlineEntityFormComplex extends InlineEntityFormBase implements ContainerF
+     $this->setIefId($ief_id);
+     $widget_state = &$form_state->get(['inline_entity_form', $ief_id]);
+     foreach ($widget_state['entities'] as $key => $value) {
+-			$changed = TranslationHelper::updateEntityLangcode($value['entity'], $form_state);
++      $changed = TranslationHelper::updateEntityLangcode($value['entity'], $form_state);
+       if ($changed) {
+         $widget_state['entities'][$key]['entity'] = $value['entity'];
+         $widget_state['entities'][$key]['needs_save'] = TRUE;
+diff --git a/src/TranslationHelper.php b/src/TranslationHelper.php
+index a3b307b..0967c35 100644
+--- a/src/TranslationHelper.php
++++ b/src/TranslationHelper.php
+@@ -80,7 +80,7 @@ class TranslationHelper {
+ 
+     $entity_langcode = $entity->language()->getId();
+     if ($entity_langcode != $form_langcode && !$entity->hasTranslation($form_langcode)) {
+-			$entity->addTranslation($form_langcode, $entity->toArray());
++      $entity->addTranslation($form_langcode, $entity->toArray());
+       $changed = TRUE;
+     }
+ 
+diff --git a/tests/src/FunctionalJavascript/TranslationTest.php b/tests/src/FunctionalJavascript/TranslationTest.php
+index 1ae5297..3ff6595 100644
+--- a/tests/src/FunctionalJavascript/TranslationTest.php
++++ b/tests/src/FunctionalJavascript/TranslationTest.php
+@@ -180,71 +180,71 @@ class TranslationTest extends InlineEntityFormTestBase {
+     $this->assertSame('Jacques', $second_translation->first_name->value);
+   }
+ 
+-	/**
+-	 * Test asymmetric translations.
+-	 */
++  /**
++   * Test asymmetric translations.
++   */
+   public function testAsymmetricTranslations(): void {
+ 
+-	  // Allow asymmetric translation.
+-	  $form_display_storage = $this->container->get('entity_type.manager')->getStorage('entity_form_display');
+-	  /** @var \Drupal\Core\Entity\Display\EntityFormDisplayInterface $display */
+-	  $display = $form_display_storage->load('node.ief_test_complex.default');
+-	  $component = $display->getComponent('multi');
+-	  $component['settings']['allow_asymmetric_translation'] = TRUE;
+-	  $display->setComponent('multi', $component)->save();
+-
+-	  $assert_session = $this->assertSession();
+-	  $page = $this->getSession()->getPage();
+-
+-	  // Create inline node 1 in en.
+-	  $first_inline_node = Node::create([
+-		  'type' => 'ief_reference_type',
+-		  'langcode' => 'en',
+-		  'title' => 'This is inline node 1',
++    // Allow asymmetric translation.
++    $form_display_storage = $this->container->get('entity_type.manager')->getStorage('entity_form_display');
++    /** @var \Drupal\Core\Entity\Display\EntityFormDisplayInterface $display */
++    $display = $form_display_storage->load('node.ief_test_complex.default');
++    $component = $display->getComponent('multi');
++    $component['settings']['allow_asymmetric_translation'] = TRUE;
++    $display->setComponent('multi', $component)->save();
++
++    $assert_session = $this->assertSession();
++    $page = $this->getSession()->getPage();
++
++    // Create inline node 1 in en.
++    $first_inline_node = Node::create([
++      'type' => 'ief_reference_type',
++      'langcode' => 'en',
++      'title' => 'This is inline node 1',
+       'first_name' => 'John',
+-	  ]);
+-	  $first_inline_node->save();
+-
+-	  // Create inline node 2 in en.
+-	  $second_inline_node = Node::create([
+-		  'type' => 'ief_reference_type',
+-		  'langcode' => 'en',
+-		  'title' => 'This is inline node 2',
++    ]);
++    $first_inline_node->save();
++
++    // Create inline node 2 in en.
++    $second_inline_node = Node::create([
++      'type' => 'ief_reference_type',
++      'langcode' => 'en',
++      'title' => 'This is inline node 2',
+       'first_name' => 'Jim',
+-	  ]);
+-	  $second_inline_node->save();
+-
+-	  // Create inline node 3 in de.
+-	  $third_inline_node = Node::create([
+-		  'type' => 'ief_reference_type',
+-		  'langcode' => 'de',
+-		  'title' => 'This is inline node 3',
++    ]);
++    $second_inline_node->save();
++
++    // Create inline node 3 in de.
++    $third_inline_node = Node::create([
++      'type' => 'ief_reference_type',
++      'langcode' => 'de',
++      'title' => 'This is inline node 3',
+       'first_name' => 'Constantin',
+-	  ]);
+-	  $third_inline_node->save();
++    ]);
++    $third_inline_node->save();
+ 
+-	  $this->drupalGet('node/add/ief_test_complex');
+-	  $multi_fieldset = $assert_session->elementExists('css', 'fieldset[data-drupal-selector="edit-multi"]');
++    $this->drupalGet('node/add/ief_test_complex');
++    $multi_fieldset = $assert_session->elementExists('css', 'fieldset[data-drupal-selector="edit-multi"]');
++
++    // Reference node 1.
++    $multi_fieldset->pressButton('Add existing node');
++    $this->assertNotEmpty($field = $assert_session->waitForElement('xpath', $this->getXpathForAutoCompleteInput()));
++    $field->setValue('This is inline node 1 (' . $first_inline_node->id() . ')');
++    $page->pressButton('Add node');
++    $this->waitForRowByTitle('This is inline node 1');
+ 
+-	  // Reference node 1.
++    // Reference node 2.
+     $multi_fieldset->pressButton('Add existing node');
+     $this->assertNotEmpty($field = $assert_session->waitForElement('xpath', $this->getXpathForAutoCompleteInput()));
+-	  $field->setValue('This is inline node 1 (' . $first_inline_node->id() . ')');
+-	  $page->pressButton('Add node');
+-	  $this->waitForRowByTitle('This is inline node 1');
+-
+-		// Reference node 2.
+-	  $multi_fieldset->pressButton('Add existing node');
+-	  $this->assertNotEmpty($field = $assert_session->waitForElement('xpath', $this->getXpathForAutoCompleteInput()));
+-	  $field->setValue('This is inline node 2 (' . $second_inline_node->id() . ')');
+-	  $page->pressButton('Add node');
+-	  $this->waitForRowByTitle('This is inline node 2');
+-
+-		// Save the parent node.
+-	  $assert_session->elementsCount('css', 'tr.ief-row-entity', 2);
+-	  $page->fillField('title[0][value]', 'A node');
+-	  $page->selectFieldOption('langcode[0][value]', 'en');
+-	  $page->pressButton('Save');
++    $field->setValue('This is inline node 2 (' . $second_inline_node->id() . ')');
++    $page->pressButton('Add node');
++    $this->waitForRowByTitle('This is inline node 2');
++
++    // Save the parent node.
++    $assert_session->elementsCount('css', 'tr.ief-row-entity', 2);
++    $page->fillField('title[0][value]', 'A node');
++    $page->selectFieldOption('langcode[0][value]', 'en');
++    $page->pressButton('Save');
+ 
+     // Make some initial assertions about the inline entities.
+     $node = $this->drupalGetNodeByTitle('A node');
+@@ -252,15 +252,15 @@ class TranslationTest extends InlineEntityFormTestBase {
+     $this->assertRowByTitle('This is inline node 1');
+     $this->assertRowByTitle('This is inline node 2');
+ 
+-	  // Add an English -> German translation of the parent node.
+-	  $this->drupalGet('/node/' . $node->id() . '/translations/add/en/de');
++    // Add an English -> German translation of the parent node.
++    $this->drupalGet('/node/' . $node->id() . '/translations/add/en/de');
+     $assert_session->elementTextContains('xpath', '//fieldset[@id="edit-multi"]/legend/span', 'Multiple nodes');
+ 
+     // Confirm that the add and remove buttons are present with enabled
+-	  // 'allow_asymmetric_translation' setting.
+-	  $this->assertTrue((bool) $this->xpath('//input[@type="submit" and @value="Add new node" and @data-drupal-selector="edit-multi-actions-ief-add"]'), 'Add new node button appears in the table.');
+-	  $this->assertTrue((bool) $this->xpath('//input[@type="submit" and @value="Add existing node" and @data-drupal-selector="edit-multi-actions-ief-add-existing"]'), 'Add existing node button appears in the table.');
+-	  $this->assertTrue((bool) $this->xpath('//input[@type="submit" and @value="Remove"]'), 'Remove button appears in the table.');
++    // 'allow_asymmetric_translation' setting.
++    $this->assertTrue((bool) $this->xpath('//input[@type="submit" and @value="Add new node" and @data-drupal-selector="edit-multi-actions-ief-add"]'), 'Add new node button appears in the table.');
++    $this->assertTrue((bool) $this->xpath('//input[@type="submit" and @value="Add existing node" and @data-drupal-selector="edit-multi-actions-ief-add-existing"]'), 'Add existing node button appears in the table.');
++    $this->assertTrue((bool) $this->xpath('//input[@type="submit" and @value="Remove"]'), 'Remove button appears in the table.');
+ 
+     // Change the title of node 1 for easier identification.
+     $first_nested_title_field_xpath = $this->getXpathForNthInputByLabelText('Title', 2);
+@@ -280,12 +280,12 @@ class TranslationTest extends InlineEntityFormTestBase {
+     $this->waitForRowByTitle("This is inline node 2 (translated)");
+ 
+     // Test asymmetric translation by referencing node 3.
+-	  $multi_fieldset->pressButton('Add existing node');
+-		$assert_session->assertWaitOnAjaxRequest();
+-	  $this->assertNotEmpty($field = $assert_session->waitForElement('xpath', $this->getXpathForAutoCompleteInput()));
+-	  $field->setValue('This is inline node 3 (' . $third_inline_node->id() . ')');
+-	  $page->pressButton('Add node');
+-	  $this->waitForRowByTitle('This is inline node 3');
++    $multi_fieldset->pressButton('Add existing node');
++    $assert_session->assertWaitOnAjaxRequest();
++    $this->assertNotEmpty($field = $assert_session->waitForElement('xpath', $this->getXpathForAutoCompleteInput()));
++    $field->setValue('This is inline node 3 (' . $third_inline_node->id() . ')');
++    $page->pressButton('Add node');
++    $this->waitForRowByTitle('This is inline node 3');
+ 
+     // Save the page so that translations get created.
+     $page->pressButton('Save (this translation)');
+@@ -299,14 +299,14 @@ class TranslationTest extends InlineEntityFormTestBase {
+     $assert_session->assertWaitOnAjaxRequest();
+ 
+     $assert_session->elementsCount('css', 'tr.ief-row-entity', 2);
+-	  $this->assertRowByTitle('This is inline node 2 (translated)');
+-		$this->assertRowByTitle('This is inline node 3');
++    $this->assertRowByTitle('This is inline node 2 (translated)');
++    $this->assertRowByTitle('This is inline node 3');
+ 
+     // Re-save the page so the entity gets removed
+     // from this translation.
+     $page->pressButton('Save (this translation)');
+ 
+-	  $this->drupalGet('/node/' . $node->id() . '/edit');
++    $this->drupalGet('/node/' . $node->id() . '/edit');
+ 
+     $node1 = $this->drupalGetNodeByTitle('This is inline node 1');
+     $this->assertNotEmpty($node1);
+@@ -325,7 +325,7 @@ class TranslationTest extends InlineEntityFormTestBase {
+ 
+     $assert_session->elementsCount('css', 'tr.ief-row-entity', 2);
+     $this->assertRowByTitle('This is inline node 1');
+-	  $this->assertRowByTitle('This is inline node 2');
++    $this->assertRowByTitle('This is inline node 2');
+ 
+     // Test asymmetric translation by removing node 2
+     // completely from the system.
+-- 
+GitLab
+
+
+From 87b7b240da07b3a2a83a871dfd3f8d48cb1d8f9b Mon Sep 17 00:00:00 2001
+From: achap <acha5066@gmail.com>
+Date: Tue, 1 Oct 2024 15:38:58 +1000
+Subject: [PATCH 03/13] Fix indent and fix test expectations
+
+---
+ src/Form/EntityInlineForm.php                        | 4 ++--
+ tests/src/FunctionalJavascript/ComplexWidgetTest.php | 6 ++++--
+ 2 files changed, 6 insertions(+), 4 deletions(-)
+
+diff --git a/src/Form/EntityInlineForm.php b/src/Form/EntityInlineForm.php
+index bb4a537..89c0604 100644
+--- a/src/Form/EntityInlineForm.php
++++ b/src/Form/EntityInlineForm.php
+@@ -102,8 +102,8 @@ class EntityInlineForm implements InlineFormInterface {
+       $container->get('module_handler'),
+       $entity_type,
+       $container->get('theme.manager'),
+-        $container->get('language_manager'),
+-        $container->get('datetime.time')
++      $container->get('language_manager'),
++      $container->get('datetime.time')
+     );
+   }
+ 
+diff --git a/tests/src/FunctionalJavascript/ComplexWidgetTest.php b/tests/src/FunctionalJavascript/ComplexWidgetTest.php
+index b47ac06..142d0ba 100644
+--- a/tests/src/FunctionalJavascript/ComplexWidgetTest.php
++++ b/tests/src/FunctionalJavascript/ComplexWidgetTest.php
+@@ -341,7 +341,7 @@ class ComplexWidgetTest extends InlineEntityFormTestBase {
+     $inner_title_field_xpath = $this->getXpathForNthInputByLabelText('Title', 2);
+     $first_name_field_xpath = $this->getXpathForNthInputByLabelText('First name', 1);
+     $last_name_field_xpath = $this->getXpathForNthInputByLabelText('Last name', 1);
+-    $first_delete_checkbox_xpath = $this->getXpathForNthInputByLabelText('Delete this node from the system.', 1);
++    $first_delete_checkbox_xpath = $this->getXpathForNthInputByLabelText('Delete this node from the system. This will also delete its translations.', 1);
+ 
+     $assert_session = $this->assertSession();
+     $page = $this->getSession()->getPage();
+@@ -382,6 +382,8 @@ class ComplexWidgetTest extends InlineEntityFormTestBase {
+     $this->drupalGet('node/' . $parent_node->id() . '/edit');
+     $assert_session->elementsCount('css', 'tr.ief-row-entity', 3);
+     $assert_session->elementExists('xpath', '(//input[@value="Remove"])[2]')->press();
++    $assert_session->assertWaitOnAjaxRequest();
++    $this->createScreenshot('foobar.jpg');
+     $this->assertNotEmpty($confirm_checkbox = $assert_session->waitForElement('xpath', $first_delete_checkbox_xpath));
+     $assert_session->pageTextContains('Are you sure you want to remove Some reference 2?');
+     $confirm_checkbox->check();
+@@ -729,7 +731,7 @@ class ComplexWidgetTest extends InlineEntityFormTestBase {
+ 
+     // Without delete permission, the checkbox to delete the entity when
+     // removing the reference should not be visible.
+-    $delete_checkbox_xpath = $this->getXpathForNthInputByLabelText('Delete this node from the system.', 1);
++    $delete_checkbox_xpath = $this->getXpathForNthInputByLabelText('Delete this node from the system. This will also delete its translations.', 1);
+     $assert_session->elementsCount('css', 'tr.ief-row-entity', 5);
+     $assert_session->elementExists('xpath', '(//input[@value="Remove"])[1]')->press();
+     $assert_session->elementNotExists('xpath', $delete_checkbox_xpath);
+-- 
+GitLab
+
+
+From 9e3acc5861c2c6d25494732f43c9b7c003fb71d0 Mon Sep 17 00:00:00 2001
+From: achap <acha5066@gmail.com>
+Date: Tue, 1 Oct 2024 16:00:33 +1000
+Subject: [PATCH 04/13] Make phpunit previous major pass. Remove screenshot
+
+---
+ src/Form/EntityInlineForm.php                  | 18 +++++++++++++++++-
+ .../FunctionalJavascript/ComplexWidgetTest.php |  1 -
+ 2 files changed, 17 insertions(+), 2 deletions(-)
+
+diff --git a/src/Form/EntityInlineForm.php b/src/Form/EntityInlineForm.php
+index 89c0604..ebfdd20 100644
+--- a/src/Form/EntityInlineForm.php
++++ b/src/Form/EntityInlineForm.php
+@@ -66,6 +66,20 @@ class EntityInlineForm implements InlineFormInterface {
+    */
+   protected $themeManager;
+ 
++  /**
++   * The language manager.
++   *
++   * @var \Drupal\Core\Language\LanguageManagerInterface
++   */
++  private LanguageManagerInterface $languageManager;
++
++  /**
++   * The time service.
++   *
++   * @var \Drupal\Component\Datetime\TimeInterface
++   */
++  private TimeInterface $time;
++
+   /**
+    * Constructs the inline entity form controller.
+    *
+@@ -84,12 +98,14 @@ class EntityInlineForm implements InlineFormInterface {
+    * @param \Drupal\Component\Datetime\TimeInterface $time
+    *   The time service.
+    */
+-  public function __construct(EntityFieldManagerInterface $entity_field_manager, EntityTypeManagerInterface $entity_type_manager, ModuleHandlerInterface $module_handler, EntityTypeInterface $entity_type, ThemeManagerInterface $theme_manager, protected LanguageManagerInterface $languageManager, protected TimeInterface $time) {
++  public function __construct(EntityFieldManagerInterface $entity_field_manager, EntityTypeManagerInterface $entity_type_manager, ModuleHandlerInterface $module_handler, EntityTypeInterface $entity_type, ThemeManagerInterface $theme_manager, LanguageManagerInterface $languageManager, TimeInterface $time) {
+     $this->entityFieldManager = $entity_field_manager;
+     $this->entityTypeManager = $entity_type_manager;
+     $this->moduleHandler = $module_handler;
+     $this->entityType = $entity_type;
+     $this->themeManager = $theme_manager;
++    $this->languageManager = $languageManager;
++    $this->time = $time;
+   }
+ 
+   /**
+diff --git a/tests/src/FunctionalJavascript/ComplexWidgetTest.php b/tests/src/FunctionalJavascript/ComplexWidgetTest.php
+index 142d0ba..c7a399f 100644
+--- a/tests/src/FunctionalJavascript/ComplexWidgetTest.php
++++ b/tests/src/FunctionalJavascript/ComplexWidgetTest.php
+@@ -383,7 +383,6 @@ class ComplexWidgetTest extends InlineEntityFormTestBase {
+     $assert_session->elementsCount('css', 'tr.ief-row-entity', 3);
+     $assert_session->elementExists('xpath', '(//input[@value="Remove"])[2]')->press();
+     $assert_session->assertWaitOnAjaxRequest();
+-    $this->createScreenshot('foobar.jpg');
+     $this->assertNotEmpty($confirm_checkbox = $assert_session->waitForElement('xpath', $first_delete_checkbox_xpath));
+     $assert_session->pageTextContains('Are you sure you want to remove Some reference 2?');
+     $confirm_checkbox->check();
+-- 
+GitLab
+
+
+From 3364e701bb0f622ab7c051b26c6667ff2e807c3e Mon Sep 17 00:00:00 2001
+From: achap <acha5066@gmail.com>
+Date: Wed, 2 Oct 2024 12:59:15 +1000
+Subject: [PATCH 05/13] Re-attach missing submit handlers from #95. Remove the
+ updateEntityCode method and replace usages with prepareEntity. Make
+ created/updated timestamps pass in tests
+
+---
+ inline_entity_form.module                     |  3 +
+ .../FieldWidget/InlineEntityFormBase.php      | 11 ++-
+ .../FieldWidget/InlineEntityFormComplex.php   | 48 +++++++++---
+ .../FieldWidget/InlineEntityFormSimple.php    |  2 +-
+ src/TranslationHelper.php                     | 76 +++++++------------
+ src/WidgetSubmit.php                          | 68 +++++++++++++++--
+ .../FunctionalJavascript/TranslationTest.php  | 22 +++++-
+ 7 files changed, 156 insertions(+), 74 deletions(-)
+
+diff --git a/inline_entity_form.module b/inline_entity_form.module
+index 7bb004e..880c312 100644
+--- a/inline_entity_form.module
++++ b/inline_entity_form.module
+@@ -47,6 +47,9 @@ function inline_entity_form_form_alter(&$form, FormStateInterface $form_state, $
+     ElementSubmit::attach($form, $form_state);
+     WidgetSubmit::attach($form, $form_state);
+   }
++  // A translation submit handler for the case where the main entity
++  // changes its language code but the widget is not active.
++  WidgetSubmit::attach($form, $form_state, TRUE);
+ }
+ 
+ /**
+diff --git a/src/Plugin/Field/FieldWidget/InlineEntityFormBase.php b/src/Plugin/Field/FieldWidget/InlineEntityFormBase.php
+index 63570d3..1944d72 100644
+--- a/src/Plugin/Field/FieldWidget/InlineEntityFormBase.php
++++ b/src/Plugin/Field/FieldWidget/InlineEntityFormBase.php
+@@ -394,10 +394,8 @@ abstract class InlineEntityFormBase extends WidgetBase implements ContainerFacto
+       // Store the $items entities in the widget state, for further
+       // manipulation.
+       foreach ($items->referencedEntities() as $delta => $entity) {
+-        // Display the entity in the correct translation.
+-        if ($translating) {
+-          $entity = TranslationHelper::prepareEntity($entity, $form_state);
+-        }
++        // Always display the entity in the correct translation.
++        $entity = TranslationHelper::prepareEntity($entity, $form_state);
+         $widget_state['entities'][$delta] = [
+           'entity' => $entity,
+           'weight' => $delta,
+@@ -531,6 +529,11 @@ abstract class InlineEntityFormBase extends WidgetBase implements ContainerFacto
+     $ief_id = $entity_form['#ief_id'];
+     /** @var \Drupal\Core\Entity\EntityInterface $entity */
+     $entity = $entity_form['#entity'];
++    // The host langcode might have changed in the meanwhile as it uses an
++    // entity builder.
++    // @see \Drupal\Core\Entity\ContentEntityForm::form()
++    // @see \Drupal\Core\Entity\ContentEntityForm::updateFormLangcode()
++    $entity = TranslationHelper::prepareEntity($entity, $form_state);
+ 
+     if (in_array($entity_form['#op'], ['add', 'duplicate'])) {
+       // Determine the correct weight of the new element.
+diff --git a/src/Plugin/Field/FieldWidget/InlineEntityFormComplex.php b/src/Plugin/Field/FieldWidget/InlineEntityFormComplex.php
+index efca90f..2aa9712 100644
+--- a/src/Plugin/Field/FieldWidget/InlineEntityFormComplex.php
++++ b/src/Plugin/Field/FieldWidget/InlineEntityFormComplex.php
+@@ -303,8 +303,7 @@ class InlineEntityFormComplex extends InlineEntityFormBase implements ContainerF
+       '#suffix' => '</div>',
+       '#ief_id' => $this->getIefId(),
+       '#ief_root' => TRUE,
+-      '#translating' => $this->isTranslating($form_state),
+-      '#allow_asymmetric_translation' => $this->getSetting('allow_asymmetric_translation'),
++      '#allow_asymmetric_translation' => $this->getSetting('allow_asymmetric_translation') || !$this->isTranslating($form_state),
+       '#field_title' => $this->fieldDefinition->getLabel(),
+       '#after_build' => [
+         [get_class($this), 'removeTranslatabilityClue'],
+@@ -315,7 +314,7 @@ class InlineEntityFormComplex extends InlineEntityFormBase implements ContainerF
+       $element['#open'] = $form_state->getUserInput() ?: !$this->getSetting('collapsed');
+     }
+ 
+-    $this->prepareFormState($form_state, $items, $element['#translating']);
++    $this->prepareFormState($form_state, $items);
+     $entities = $form_state->get([
+       'inline_entity_form', $this->getIefId(),
+       'entities',
+@@ -529,15 +528,15 @@ class InlineEntityFormComplex extends InlineEntityFormBase implements ContainerF
+             '#ief_row_delta' => $key,
+             '#ief_row_form' => 'remove',
+             // It's OK to set #access when creating the whole element.
+-            '#access' => !$element['#translating'] || $element['#translating'] && $element['#allow_asymmetric_translation'],
++            '#access' => $element['#allow_asymmetric_translation'],
+           ];
+         }
+       }
+     }
+ 
+-    // When in translation, the widget only supports editing (translating)
+-    // already added entities, so there's no need to show the rest.
+-    if ($element['#translating'] && !$element['#allow_asymmetric_translation']) {
++    // When in symmetric translation mode,
++    // the widget only supports editing (translating)
++    if (!$element['#allow_asymmetric_translation']) {
+       if (empty($entities)) {
+         // There are no entities available for translation, hide the widget.
+         // Safely restrict access. Entity cacheability already set.
+@@ -723,19 +722,44 @@ class InlineEntityFormComplex extends InlineEntityFormBase implements ContainerF
+       $items->filterEmptyItems();
+       return;
+     }
++
+     $triggering_element = $form_state->getTriggeringElement();
++    $field_name = $this->fieldDefinition->getName();
++    $parents = array_merge($form['#parents'], [$field_name, 'form']);
++    $ief_id = $this->makeIefId($parents);
++
++    // The form might be sent for processing in order to process changing
++    // langcode.
++    // The language code in the form state gets updated only after the main
++    // entity was already fully built, meaning that in the first iteration
++    // we will get the previous language code unless we read it ourselves.
++    $main_entity = $form_state->getFormObject()->getEntity();
++    $main_entity_langcode_key = $main_entity->getEntityType()->getKey('langcode');
++    /** LanguageManger @var $main_entity_langcode_key */
++    if ($main_entity_langcode_key) {
++      $langcode = $form_state->getValue([$main_entity_langcode_key, 0, 'value']);
++      if ($langcode && ($form_state->get('langcode') !== $langcode)) {
++        $entities = [];
++        foreach ($items as $item) {
++          $entities[] = TranslationHelper::prepareEntity($item->entity, $form_state, $langcode);
++        }
++        if (!empty($entities)) {
++          $ief_entities_language_update = $form_state->get('ief_entities_language_update');
++          $ief_entities_language_update[] = $entities;
++          $form_state->set('ief_entities_language_update', $ief_entities_language_update);
++        }
++      }
++    }
++
+     if (empty($triggering_element['#ief_submit_trigger'])) {
+       return;
+     }
+ 
+-    $field_name = $this->fieldDefinition->getName();
+-    $parents = array_merge($form['#parents'], [$field_name, 'form']);
+-    $ief_id = $this->makeIefId($parents);
+     $this->setIefId($ief_id);
+     $widget_state = &$form_state->get(['inline_entity_form', $ief_id]);
+     foreach ($widget_state['entities'] as $key => $value) {
+-      $changed = TranslationHelper::updateEntityLangcode($value['entity'], $form_state);
+-      if ($changed) {
++      $value['entity'] = TranslationHelper::prepareEntity($value['entity'], $form_state);
++      if ($value['entity']->isTranslatable() && $value['entity']->isNewTranslation()) {
+         $widget_state['entities'][$key]['entity'] = $value['entity'];
+         $widget_state['entities'][$key]['needs_save'] = TRUE;
+       }
+diff --git a/src/Plugin/Field/FieldWidget/InlineEntityFormSimple.php b/src/Plugin/Field/FieldWidget/InlineEntityFormSimple.php
+index ee146dd..2eba26b 100644
+--- a/src/Plugin/Field/FieldWidget/InlineEntityFormSimple.php
++++ b/src/Plugin/Field/FieldWidget/InlineEntityFormSimple.php
+@@ -169,7 +169,7 @@ class InlineEntityFormSimple extends InlineEntityFormBase {
+       'entities' => [],
+     ];
+     foreach ($items as $delta => $value) {
+-      TranslationHelper::updateEntityLangcode($value->entity, $form_state);
++      $value->entity = TranslationHelper::prepareEntity($value->entity, $form_state);
+       $widget_state['entities'][$delta] = [
+         'entity' => $value->entity,
+         'needs_save' => TRUE,
+diff --git a/src/TranslationHelper.php b/src/TranslationHelper.php
+index 0967c35..1456646 100644
+--- a/src/TranslationHelper.php
++++ b/src/TranslationHelper.php
+@@ -17,33 +17,45 @@ class TranslationHelper {
+    *   The inline entity.
+    * @param \Drupal\Core\Form\FormStateInterface $form_state
+    *   The form state.
++   * @param string|null $form_langcode
++   *   The form language code or NULL to use the form state value.
+    *
+    * @return \Drupal\Core\Entity\ContentEntityInterface
+    *   The prepared entity.
+    *
+    * @see \Drupal\Core\Entity\ContentEntityForm::initFormLangcodes()
+    */
+-  public static function prepareEntity(ContentEntityInterface $entity, FormStateInterface $form_state) {
+-    $form_langcode = $form_state->get('langcode');
++  public static function prepareEntity(ContentEntityInterface $entity, FormStateInterface $form_state, string $form_langcode = NULL) {
++    $form_langcode = $form_langcode ?? $form_state->get('langcode');
+     if (empty($form_langcode) || !$entity->isTranslatable()) {
+       return $entity;
+     }
+ 
+     $entity_langcode = $entity->language()->getId();
+-    if (self::isTranslating($form_state) && !$entity->hasTranslation($form_langcode)) {
+-      // Create a translation from the source language values.
+-      $source = $form_state->get(['content_translation', 'source']);
+-      $source_langcode = $source ? $source->getId() : $entity_langcode;
+-      if (!$entity->hasTranslation($source_langcode)) {
+-        $entity->addTranslation($source_langcode, $entity->toArray());
+-      }
+-      $source_translation = $entity->getTranslation($source_langcode);
+-      $entity->addTranslation($form_langcode, $source_translation->toArray());
+-      $translation = $entity->getTranslation($form_langcode);
+-      $translation->set('content_translation_source', $source_langcode);
+-      // Make sure we do not inherit the affected status from the source values.
+-      if ($entity->getEntityType()->isRevisionable()) {
+-        $translation->setRevisionTranslationAffected(NULL);
++    if (!$entity->hasTranslation($form_langcode)) {
++      // Create a translation from the source language values if we are on a
++      // translation form or use the default translation as a source instead.
++      if (!$entity->hasTranslation($form_langcode)) {
++        // If the entity is new and the form language code changed during the
++        // form submission then do not translate but change the language of the
++        // entity.
++        if ($entity->isNew()) {
++          $langcode_key = $entity->getEntityType()->getKey('langcode');
++          $entity->set($langcode_key, $form_langcode);
++        }
++        else {
++          $source = $form_state->get(['content_translation', 'source']);
++          $source_langcode = $source && $entity->hasTranslation($source->getId()) ? $source->getId() : $entity_langcode;
++          $source_translation = $entity->getTranslation($source_langcode);
++          $entity = $entity->addTranslation($form_langcode, $source_translation->toArray());
++          if ($entity->hasField('content_translation_source')) {
++            $entity->set('content_translation_source', $source_langcode);
++          }
++          // Make sure we do not inherit the affected status from the source values.
++          if ($entity->getEntityType()->isRevisionable()) {
++            $entity->setRevisionTranslationAffected(NULL);
++          }
++        }
+       }
+     }
+ 
+@@ -55,38 +67,6 @@ class TranslationHelper {
+     return $entity;
+   }
+ 
+-  /**
+-   * Updates the entity langcode to match the form langcode.
+-   *
+-   * Called on submit to allow the user to select a different language through
+-   * the langcode form element, which is then transferred to form state.
+-   *
+-   * @param \Drupal\Core\Entity\ContentEntityInterface $entity
+-   *   The entity.
+-   * @param \Drupal\Core\Form\FormStateInterface $form_state
+-   *   The current state of the form.
+-   *
+-   * @return bool
+-   *   TRUE if the entity langcode was updated, FALSE otherwise.
+-   */
+-  public static function updateEntityLangcode(ContentEntityInterface $entity, FormStateInterface $form_state) {
+-    $changed = FALSE;
+-    // This method is first called during form validation, at which point
+-    // the 'langcode' form state flag hasn't been updated with the new value.
+-    $form_langcode = $form_state->getValue(['langcode', 0, 'value'], $form_state->get('langcode'));
+-    if (empty($form_langcode) || !$entity->isTranslatable()) {
+-      return $changed;
+-    }
+-
+-    $entity_langcode = $entity->language()->getId();
+-    if ($entity_langcode != $form_langcode && !$entity->hasTranslation($form_langcode)) {
+-      $entity->addTranslation($form_langcode, $entity->toArray());
+-      $changed = TRUE;
+-    }
+-
+-    return $changed;
+-  }
+-
+   /**
+    * Determines whether there's a translation in progress.
+    *
+diff --git a/src/WidgetSubmit.php b/src/WidgetSubmit.php
+index 966ceff..a111a81 100644
+--- a/src/WidgetSubmit.php
++++ b/src/WidgetSubmit.php
+@@ -21,12 +21,47 @@ class WidgetSubmit {
+    *   The form.
+    * @param \Drupal\Core\Form\FormStateInterface $form_state
+    *   The form state.
++   * @param bool $translation_submit
++   *   (optional) A translation submit for the case where the main entity
++   *    changes its language code but the widget is not active.
+    */
+-  public static function attach(array &$form, FormStateInterface $form_state) {
+-    // $form['#ief_element_submit'] runs after the #ief_element_submit
+-    // callbacks of all subelements, which means that doSubmit() has
+-    // access to the final IEF $form_state.
+-    $form['#ief_element_submit'][] = [get_called_class(), 'doSubmit'];
++  public static function attach(array &$form, FormStateInterface $form_state, $translation_submit = FALSE) {
++    if (!$translation_submit) {
++      // $form['#ief_element_submit'] runs after the #ief_element_submit
++      // callbacks of all subelements, which means that doSubmit() has
++      // access to the final IEF $form_state.
++      $form['#ief_element_submit'][] = [get_called_class(), 'doSubmit'];
++    }
++    else {
++      // Entity form actions.
++      foreach (['submit', 'publish', 'unpublish'] as $action) {
++        if (!empty($form['actions'][$action])) {
++          self::addTranslationSubmit($form['actions'][$action], $form);
++        }
++      }
++      // Generic submit button.
++      if (!empty($form['submit'])) {
++        self::addTranslationSubmit($form['submit'], $form);
++      }
++    }
++  }
++
++  /**
++   * Adds the translation submit handler to the given submit element.
++   *
++   * @param array $element
++   *   The submit element.
++   * @param array $complete_form
++   *   The complete form.
++   */
++  public static function addTranslationSubmit(array &$element, array $complete_form) {
++    if (empty($element['#submit'])) {
++      // Drupal runs either the button-level callbacks or the form-level ones.
++      // Having no button-level callbacks indicates that the form has relied
++      // on form-level callbacks, which now need to be transferred.
++      $element['#submit'] = $complete_form['#submit'];
++    }
++    $element['#submit'] = array_merge([[get_called_class(), 'doTranslationSubmit']], $element['#submit']);
+   }
+ 
+   /**
+@@ -68,4 +103,27 @@ class WidgetSubmit {
+     }
+   }
+ 
++  /**
++   * Saves entities as part of a translation submit.
++   *
++   * @param array $form
++   *   The form.
++   * @param \Drupal\Core\Form\FormStateInterface $form_state
++   *   The form state.
++   */
++  public static function doTranslationSubmit(array $form, FormStateInterface $form_state) {
++    $entities = $form_state->get('ief_entities_language_update') ?? [];
++    if (!empty($entities)) {
++      $referenceUpgrader = new ReferenceUpgrader();
++      foreach ($entities as $entity_group) {
++        foreach ($entity_group as $entity) {
++          $handler = InlineEntityForm::getInlineFormHandler($entity->getEntityTypeId());
++          $referenceUpgrader->upgradeEntityReferences($entity);
++          $handler->save($entity);
++          $referenceUpgrader->registerEntity($entity);
++        }
++      }
++    }
++  }
++
+ }
+diff --git a/tests/src/FunctionalJavascript/TranslationTest.php b/tests/src/FunctionalJavascript/TranslationTest.php
+index 3ff6595..ec0c148 100644
+--- a/tests/src/FunctionalJavascript/TranslationTest.php
++++ b/tests/src/FunctionalJavascript/TranslationTest.php
+@@ -58,9 +58,9 @@ class TranslationTest extends InlineEntityFormTestBase {
+   }
+ 
+   /**
+-   * Tests translating inline entities.
++   * Tests symmetric translation of inline entities.
+    */
+-  public function testTranslation() {
++  public function testSymmetricTranslation() {
+     // Get the xpath selectors for the fields in this test.
+     $first_nested_title_field_xpath = $this->getXpathForNthInputByLabelText('Title', 2);
+     $first_name_field_xpath = $this->getXpathForNthInputByLabelText('First name', 1);
+@@ -69,12 +69,16 @@ class TranslationTest extends InlineEntityFormTestBase {
+     $assert_session = $this->assertSession();
+     $page = $this->getSession()->getPage();
+ 
++    $changed_timestamp = 1727766128;
++    $created_timestamp = 1727766128;
+     // Create a German node with a French translation.
+     $first_inline_node = Node::create([
+       'type' => 'ief_reference_type',
+       'langcode' => 'de',
+       'title' => 'Kann ein KÃ¤nguru hÃ¶her als ein Haus springen?',
+       'first_name' => 'Dieter',
++      'changed' => $changed_timestamp,
++      'created' => $created_timestamp,
+     ]);
+     $translation = $first_inline_node->toArray();
+     $translation['title'][0]['value'] = "Un kangourou peut-il sauter plus haut qu'une maison?";
+@@ -110,10 +114,20 @@ class TranslationTest extends InlineEntityFormTestBase {
+     // The German node should now have an additional English translation
+     // and the English node should just have English.
+     $first_inline_node = $this->drupalGetNodeByTitle('Kann ein KÃ¤nguru hÃ¶her als ein Haus springen?');
+-    $second_inline_node = $this->drupalGetNodeByTitle('Can a kangaroo jump higher than a house?');
++    $this->assertEquals($created_timestamp, $first_inline_node->getCreatedTime());
++    $this->assertEquals($changed_timestamp, $first_inline_node->getChangedTime());
+     $this->assertSame('de', $first_inline_node->get('langcode')->value, 'The first inline entity has the correct langcode.');
+     $this->assertTrue($first_inline_node->hasTranslation('fr'), 'The first inline entity has a fr translation.');
+     $this->assertTrue($first_inline_node->hasTranslation('en'), 'The first inline entity has an en translation.');
++
++    // Ensure the timestamps for translated nodes get updated
++    // when new translations are created.
++    $english_translation = $first_inline_node->getTranslation('en');
++    $this->assertEquals('en', $english_translation->get('langcode')->value);
++    $this->assertGreaterThan($created_timestamp, $english_translation->getCreatedTime());
++    $this->assertGreaterThan($changed_timestamp, $english_translation->getChangedTime());
++
++    $second_inline_node = $this->drupalGetNodeByTitle('Can a kangaroo jump higher than a house?');
+     $this->assertEquals('en', $second_inline_node->get('langcode')->value, 'The second inline entity has the correct langcode.');
+ 
+     // Edit the parent node and change the source language to German.
+@@ -240,7 +254,7 @@ class TranslationTest extends InlineEntityFormTestBase {
+     $page->pressButton('Add node');
+     $this->waitForRowByTitle('This is inline node 2');
+ 
+-    // Save the parent node.
++    // Save the parent node in en.
+     $assert_session->elementsCount('css', 'tr.ief-row-entity', 2);
+     $page->fillField('title[0][value]', 'A node');
+     $page->selectFieldOption('langcode[0][value]', 'en');
+-- 
+GitLab
+
+
+From 937cfca166c42520fe721b73cc5e020d3fea252b Mon Sep 17 00:00:00 2001
+From: achap <acha5066@gmail.com>
+Date: Wed, 2 Oct 2024 13:36:21 +1000
+Subject: [PATCH 06/13] Remove debugging ajax assertion
+
+---
+ tests/src/FunctionalJavascript/ComplexWidgetTest.php | 1 -
+ 1 file changed, 1 deletion(-)
+
+diff --git a/tests/src/FunctionalJavascript/ComplexWidgetTest.php b/tests/src/FunctionalJavascript/ComplexWidgetTest.php
+index c7a399f..721f625 100644
+--- a/tests/src/FunctionalJavascript/ComplexWidgetTest.php
++++ b/tests/src/FunctionalJavascript/ComplexWidgetTest.php
+@@ -382,7 +382,6 @@ class ComplexWidgetTest extends InlineEntityFormTestBase {
+     $this->drupalGet('node/' . $parent_node->id() . '/edit');
+     $assert_session->elementsCount('css', 'tr.ief-row-entity', 3);
+     $assert_session->elementExists('xpath', '(//input[@value="Remove"])[2]')->press();
+-    $assert_session->assertWaitOnAjaxRequest();
+     $this->assertNotEmpty($confirm_checkbox = $assert_session->waitForElement('xpath', $first_delete_checkbox_xpath));
+     $assert_session->pageTextContains('Are you sure you want to remove Some reference 2?');
+     $confirm_checkbox->check();
+-- 
+GitLab
+
+
+From 4d67586561ab68af3ebbf911a802c65ed19ca6fc Mon Sep 17 00:00:00 2001
+From: achap <acha5066@gmail.com>
+Date: Wed, 2 Oct 2024 15:07:59 +1000
+Subject: [PATCH 07/13] Fix phpcs introduced by this MR
+
+---
+ src/Plugin/Field/FieldWidget/InlineEntityFormComplex.php | 1 -
+ src/TranslationHelper.php                                | 5 +++--
+ 2 files changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/src/Plugin/Field/FieldWidget/InlineEntityFormComplex.php b/src/Plugin/Field/FieldWidget/InlineEntityFormComplex.php
+index 2aa9712..b78799e 100644
+--- a/src/Plugin/Field/FieldWidget/InlineEntityFormComplex.php
++++ b/src/Plugin/Field/FieldWidget/InlineEntityFormComplex.php
+@@ -735,7 +735,6 @@ class InlineEntityFormComplex extends InlineEntityFormBase implements ContainerF
+     // we will get the previous language code unless we read it ourselves.
+     $main_entity = $form_state->getFormObject()->getEntity();
+     $main_entity_langcode_key = $main_entity->getEntityType()->getKey('langcode');
+-    /** LanguageManger @var $main_entity_langcode_key */
+     if ($main_entity_langcode_key) {
+       $langcode = $form_state->getValue([$main_entity_langcode_key, 0, 'value']);
+       if ($langcode && ($form_state->get('langcode') !== $langcode)) {
+diff --git a/src/TranslationHelper.php b/src/TranslationHelper.php
+index 1456646..7bdfe6c 100644
+--- a/src/TranslationHelper.php
++++ b/src/TranslationHelper.php
+@@ -25,7 +25,7 @@ class TranslationHelper {
+    *
+    * @see \Drupal\Core\Entity\ContentEntityForm::initFormLangcodes()
+    */
+-  public static function prepareEntity(ContentEntityInterface $entity, FormStateInterface $form_state, string $form_langcode = NULL) {
++  public static function prepareEntity(ContentEntityInterface $entity, FormStateInterface $form_state, ?string $form_langcode = NULL) {
+     $form_langcode = $form_langcode ?? $form_state->get('langcode');
+     if (empty($form_langcode) || !$entity->isTranslatable()) {
+       return $entity;
+@@ -51,7 +51,8 @@ class TranslationHelper {
+           if ($entity->hasField('content_translation_source')) {
+             $entity->set('content_translation_source', $source_langcode);
+           }
+-          // Make sure we do not inherit the affected status from the source values.
++          // Make sure we do not inherit the affected status from the
++          // source values.
+           if ($entity->getEntityType()->isRevisionable()) {
+             $entity->setRevisionTranslationAffected(NULL);
+           }
+-- 
+GitLab
+
+
+From dc285e1bcd494e4dcb61c19fe0da20cfca153d29 Mon Sep 17 00:00:00 2001
+From: achap <acha5066@gmail.com>
+Date: Fri, 13 Dec 2024 15:18:55 +1100
+Subject: [PATCH 08/13] Add new event that allows user to decide if the entity
+ should be translated
+
+---
+ src/Event/ShouldTranslateEvent.php | 68 ++++++++++++++++++++++++++++++
+ src/TranslationHelper.php          | 26 +++++++-----
+ 2 files changed, 83 insertions(+), 11 deletions(-)
+ create mode 100644 src/Event/ShouldTranslateEvent.php
+
+diff --git a/src/Event/ShouldTranslateEvent.php b/src/Event/ShouldTranslateEvent.php
+new file mode 100644
+index 0000000..ed33479
+--- /dev/null
++++ b/src/Event/ShouldTranslateEvent.php
+@@ -0,0 +1,68 @@
++<?php
++
++namespace Drupal\inline_entity_form\Event;
++
++use Drupal\Component\EventDispatcher\Event;
++use Drupal\Core\Entity\ContentEntityInterface;
++use Drupal\Core\Form\FormStateInterface;
++
++/**
++ * Event that is fired before an entity is translated.
++ */
++class ShouldTranslateEvent extends Event {
++
++  /**
++   * Creates a new instance of ShouldTranslateEvent.
++   *
++   * @param bool $shouldTranslate
++   *   Whether the entity should be translated.
++   * @param \Drupal\Core\Form\FormStateInterface $formState
++   *   The form state.
++   * @param string $formLangcode
++   *   The parent form langcode.
++   * @param \Drupal\Core\Entity\ContentEntityInterface $entity
++   *   The inline entity that will be translated.
++   */
++  public function __construct(
++    private bool $shouldTranslate,
++    private readonly FormStateInterface $formState,
++    private string $formLangcode,
++    private readonly ContentEntityInterface $entity,
++  ) {}
++
++  /**
++   * Get the current value of shouldTranslate.
++   */
++  public function getShouldTranslate(): bool {
++    return $this->shouldTranslate;
++  }
++
++  /**
++   * Update the current value of shouldTranslate.
++   */
++  public function setShouldTranslate(bool $shouldTranslate): void {
++    $this->shouldTranslate = $shouldTranslate;
++  }
++
++  /**
++   * Get the parent form langcode.
++   */
++  public function getFormLangcode(): string {
++    return $this->formLangcode;
++  }
++
++  /**
++   * Get the inline entity.
++   */
++  public function getEntity(): ContentEntityInterface {
++    return $this->entity;
++  }
++
++  /**
++   * Get the parent form state.
++   */
++  public function getFormState(): FormStateInterface {
++    return $this->formState;
++  }
++
++}
+diff --git a/src/TranslationHelper.php b/src/TranslationHelper.php
+index 7bdfe6c..45fc25d 100644
+--- a/src/TranslationHelper.php
++++ b/src/TranslationHelper.php
+@@ -4,6 +4,7 @@ namespace Drupal\inline_entity_form;
+ 
+ use Drupal\Core\Entity\ContentEntityInterface;
+ use Drupal\Core\Form\FormStateInterface;
++use Drupal\inline_entity_form\Event\ShouldTranslateEvent;
+ 
+ /**
+  * Provides content translation helpers.
+@@ -32,18 +33,21 @@ class TranslationHelper {
+     }
+ 
+     $entity_langcode = $entity->language()->getId();
++    // Create a translation from the source language values if we are on a
++    // translation form or use the default translation as a source instead.
+     if (!$entity->hasTranslation($form_langcode)) {
+-      // Create a translation from the source language values if we are on a
+-      // translation form or use the default translation as a source instead.
+-      if (!$entity->hasTranslation($form_langcode)) {
+-        // If the entity is new and the form language code changed during the
+-        // form submission then do not translate but change the language of the
+-        // entity.
+-        if ($entity->isNew()) {
+-          $langcode_key = $entity->getEntityType()->getKey('langcode');
+-          $entity->set($langcode_key, $form_langcode);
+-        }
+-        else {
++      // If the entity is new and the form language code changed during the
++      // form submission then do not translate but change the language of the
++      // entity.
++      if ($entity->isNew()) {
++        $langcode_key = $entity->getEntityType()->getKey('langcode');
++        $entity->set($langcode_key, $form_langcode);
++      }
++      else {
++        $should_translate_event = new ShouldTranslateEvent(TRUE, $form_state, $form_langcode, $entity);
++        \Drupal::service('event_dispatcher')->dispatch($should_translate_event);
++        $should_translate = $should_translate_event->getShouldTranslate();
++        if ($should_translate) {
+           $source = $form_state->get(['content_translation', 'source']);
+           $source_langcode = $source && $entity->hasTranslation($source->getId()) ? $source->getId() : $entity_langcode;
+           $source_translation = $entity->getTranslation($source_langcode);
+-- 
+GitLab
+
+
+From 5c025d168f454828bb68e10fb4bcc8d1aafe4bbc Mon Sep 17 00:00:00 2001
+From: achap <acha5066@gmail.com>
+Date: Fri, 25 Jul 2025 15:27:51 +1000
+Subject: [PATCH 09/13] Move code inside the IEF widget check
+
+---
+ inline_entity_form.module | 7 ++++---
+ 1 file changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/inline_entity_form.module b/inline_entity_form.module
+index 880c312..fd7ad17 100644
+--- a/inline_entity_form.module
++++ b/inline_entity_form.module
+@@ -46,10 +46,11 @@ function inline_entity_form_form_alter(&$form, FormStateInterface $form_state, $
+   if (!is_null($widget_state)) {
+     ElementSubmit::attach($form, $form_state);
+     WidgetSubmit::attach($form, $form_state);
++    // A translation submit handler for the case where the main entity
++    // changes its language code but the widget is not active.
++    WidgetSubmit::attach($form, $form_state, TRUE);
+   }
+-  // A translation submit handler for the case where the main entity
+-  // changes its language code but the widget is not active.
+-  WidgetSubmit::attach($form, $form_state, TRUE);
++
+ }
+ 
+ /**
+-- 
+GitLab
+
+
+From 72dd8de2d387710857feb5bcd99f3290784ce674 Mon Sep 17 00:00:00 2001
+From: achap <acha5066@gmail.com>
+Date: Fri, 25 Jul 2025 16:39:40 +1000
+Subject: [PATCH 10/13] Add check for form objects that don't implement
+ EntityFormInterface
+
+---
+ .../FieldWidget/InlineEntityFormComplex.php   | 30 +++++++++++--------
+ 1 file changed, 17 insertions(+), 13 deletions(-)
+
+diff --git a/src/Plugin/Field/FieldWidget/InlineEntityFormComplex.php b/src/Plugin/Field/FieldWidget/InlineEntityFormComplex.php
+index b78799e..dd578bf 100644
+--- a/src/Plugin/Field/FieldWidget/InlineEntityFormComplex.php
++++ b/src/Plugin/Field/FieldWidget/InlineEntityFormComplex.php
+@@ -6,6 +6,7 @@ use Drupal\Component\Utility\NestedArray;
+ use Drupal\Component\Utility\Tags;
+ use Drupal\Core\Entity\Element\EntityAutocomplete;
+ use Drupal\Core\Entity\EntityDisplayRepositoryInterface;
++use Drupal\Core\Entity\EntityFormInterface;
+ use Drupal\Core\Entity\EntityReferenceSelection\SelectionPluginManagerInterface;
+ use Drupal\Core\Entity\EntityTypeBundleInfoInterface;
+ use Drupal\Core\Entity\EntityTypeManagerInterface;
+@@ -733,19 +734,22 @@ class InlineEntityFormComplex extends InlineEntityFormBase implements ContainerF
+     // The language code in the form state gets updated only after the main
+     // entity was already fully built, meaning that in the first iteration
+     // we will get the previous language code unless we read it ourselves.
+-    $main_entity = $form_state->getFormObject()->getEntity();
+-    $main_entity_langcode_key = $main_entity->getEntityType()->getKey('langcode');
+-    if ($main_entity_langcode_key) {
+-      $langcode = $form_state->getValue([$main_entity_langcode_key, 0, 'value']);
+-      if ($langcode && ($form_state->get('langcode') !== $langcode)) {
+-        $entities = [];
+-        foreach ($items as $item) {
+-          $entities[] = TranslationHelper::prepareEntity($item->entity, $form_state, $langcode);
+-        }
+-        if (!empty($entities)) {
+-          $ief_entities_language_update = $form_state->get('ief_entities_language_update');
+-          $ief_entities_language_update[] = $entities;
+-          $form_state->set('ief_entities_language_update', $ief_entities_language_update);
++    $form_object = $form_state->getFormObject();
++    if ($form_object instanceof EntityFormInterface) {
++      $main_entity = $form_object->getEntity();
++      $main_entity_langcode_key = $main_entity->getEntityType()->getKey('langcode');
++      if ($main_entity_langcode_key) {
++        $langcode = $form_state->getValue([$main_entity_langcode_key, 0, 'value']);
++        if ($langcode && ($form_state->get('langcode') !== $langcode)) {
++          $entities = [];
++          foreach ($items as $item) {
++            $entities[] = TranslationHelper::prepareEntity($item->entity, $form_state, $langcode);
++          }
++          if (!empty($entities)) {
++            $ief_entities_language_update = $form_state->get('ief_entities_language_update');
++            $ief_entities_language_update[] = $entities;
++            $form_state->set('ief_entities_language_update', $ief_entities_language_update);
++          }
+         }
+       }
+     }
+-- 
+GitLab
+
+
+From 349b163a8e1e29e18313c1ccdba295a158566de7 Mon Sep 17 00:00:00 2001
+From: achap <acha5066@gmail.com>
+Date: Wed, 20 Aug 2025 15:38:59 +1000
+Subject: [PATCH 11/13] Fixed a bug where translatable fields set to hidden
+ were hidden even on the default translation
+
+---
+ src/Form/EntityInlineForm.php | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/Form/EntityInlineForm.php b/src/Form/EntityInlineForm.php
+index ebfdd20..e1ee090 100644
+--- a/src/Form/EntityInlineForm.php
++++ b/src/Form/EntityInlineForm.php
+@@ -221,7 +221,7 @@ class EntityInlineForm implements InlineFormInterface {
+       // Safely restrict access. Entity cacheability already set.
+       RenderArray::alter($entity_form[$langcode_key])->restrictAccess(FALSE, NULL);
+     }
+-    if (!empty($entity_form['#translating'])) {
++    if (!empty($entity_form['#translating']) && !$entity->isDefaultTranslation()) {
+       // Hide the non-translatable fields.
+       foreach ($entity->getFieldDefinitions() as $field_name => $definition) {
+         if (isset($entity_form[$field_name]) && $field_name != $langcode_key) {
+-- 
+GitLab
+
+
+From 1e6144deedd7a7907b5e18232157443f3d5d0ef6 Mon Sep 17 00:00:00 2001
+From: usingsession <arturtkaczenko@gmail.com>
+Date: Fri, 26 Jun 2026 14:39:29 +0000
+Subject: [PATCH 12/13] Fix return statement is missing
+
+---
+ src/Form/EntityInlineForm.php | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/Form/EntityInlineForm.php b/src/Form/EntityInlineForm.php
+index e1ee090..8663e0d 100644
+--- a/src/Form/EntityInlineForm.php
++++ b/src/Form/EntityInlineForm.php
+@@ -334,7 +334,7 @@ class EntityInlineForm implements InlineFormInterface {
+         }
+       }
+     }
+-    $entity->save();
++    return $entity->save();
+   }
+ 
+   /**
+-- 
+GitLab
+
+
+From 268f935b38044ef6431329c35057a523908ebc0a Mon Sep 17 00:00:00 2001
+From: usingsession <arturtkaczenko@gmail.com>
+Date: Fri, 26 Jun 2026 14:59:35 +0000
+Subject: [PATCH 13/13] Add "Constantin" to cspell project words
+
+---
+ .cspell-project-words.txt | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/.cspell-project-words.txt b/.cspell-project-words.txt
+index 9a4a018..6c8c2ba 100644
+--- a/.cspell-project-words.txt
++++ b/.cspell-project-words.txt
+@@ -3,3 +3,4 @@ parentslangcode
+ retval
+ unrequired
+ Upgrader
++Constantin
+\ No newline at end of file
+-- 
+GitLab
+

@@ -97,6 +97,39 @@ After changing patches, run `ddev composer patches-relock`, followed by
 Patch format compatibility does not guarantee that an individual patch still
 applies to the selected Drupal release.
 
+#### Local patches
+
+Store local patches in `patches/` next to the root `composer.json`.
+When using a GitLab merge request, save its `.patch` or `.diff` as a local `.patch` file.
+GitLab regenerates these downloads as the merge request changes. A local copy keeps the same patch
+available for each install.
+
+Name local patches using the following format.
+
+```text
+[package name]--[YYYY-MM-DD]--[issue number]-[comment number]--[MR number/commit number].patch
+```
+
+Use the package name without the vendor prefix and the date the local copy
+was made. Omit `-[comment number]` if there is no relevant issue comment or the
+number is unknown. For a copy of a merge request, use
+`--mr-<number>--<short commit SHA>` to record the MR and its head commit.
+
+Reference the file under `extra.patches` with a path relative to the root
+`composer.json`. This example uses a fictional package and omits the optional
+comment number.
+
+```json
+{
+    "drupal/example_module": {
+        "Issue #1234567: Fix example behavior": "patches/example_module--2025-01-15--1234567--mr-42--abcdef12.patch"
+    }
+}
+```
+
+After updating the path, run `ddev composer patches-relock` and
+`ddev composer patches-repatch` as described above.
+
 ## Rector
 
 Rector checks Drupal 10/11 deprecations in `modules/openfed_features` using `rector.php`.

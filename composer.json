@@ -108,7 +108,7 @@
                 "Issue #3277484: Wrong encoding on Download link formatter": "https://www.drupal.org/files/issues/2026-10-27/fix_download_link_encoding-3277484-4.patch"
             },
             "drupal/inline_entity_form": {
-                "Issue #2822764: Support adding new entities when translating": "https://git.drupalcode.org/project/inline_entity_form/-/merge_requests/174.patch"
+                "Issue #2822764: Support adding new entities when translating": "patches/inline_entity_form--2026-12-03--2822764--mr-174--268f935b.patch"
             },
             "drupal/language_selection_page": {
                 "Issue #3416302: Document/create update hook for blacklisted paths": "https://www.drupal.org/files/issues/2025-04-29/language_selection_page-blacklist_paths_update_hook-3416302-4.patch"
@@ -141,9 +141,9 @@
                 "Issue #3459880: Compat 10.3 missing schema": "https://www.drupal.org/files/issues/2024-07-08/compat-10.3-missing-schema.patch"
             },
             "drupal/page_manager": {
-                "Issue #2665328: Fix Variants take entity label, not the variant title": "https://www.drupal.org/files/issues/2026-10-27/2665328-title-tokens-142.patch",
-                "Issue #2858877: Allow for block visibility rules (Patch 1)": "https://git.drupalcode.org/project/page_manager/-/merge_requests/24.patch",
-                "Issue #2858877: Allow for block visibility rules (Patch 2)": "https://www.drupal.org/files/issues/2025-03-05/page_manager-block_visibility_conditions-resolver_service-2858877-83.patch"
+                "Issue #2665328: Fix Variants take entity label, not the variant title": "https://www.drupal.org/files/issues/2026-11-11/2665328-146.patch",
+                "Issue #2858877: Allow for block visibility rules (Patch 1)": "https://www.drupal.org/files/issues/2026-11-12/2858877-allow-for-block-84.patch",
+                "Issue #2858877: Allow for block visibility rules (Patch 2)": "https://www.drupal.org/files/issues/2026-11-12/page_manager-block_visibility_conditions-resolver_service-2858877-84.patch"
             },
             "drupal/panels": {
                 "Issue #2769099: Block visibility conditions": "https://www.drupal.org/files/issues/2025-10-17/2769099-70.patch"
