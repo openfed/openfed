@@ -1,5 +1,10 @@
 CHANGELOG
 =========
+3 December 2026 - Version 12.6.9
+------------------------------
+- Bumped allowed_formats to 3.0.2 to address SA-CONTRIB-2026-372
+- Bumped tmgmt to 1.20 to address SA-CONTRIB-2026-369
+
 12 November 2026 - Version 12.6.8
 ------------------------------
 - Fixed page_manager patches after bump to 4.1.
