@@ -1,5 +1,11 @@
 CHANGELOG
 =========
+3 December 2026 - Version 13.6.12
+------------------------------
+- Fixed field_group patches URL
+- Bumped allowed_formats to 3.0.2 to address SA-CONTRIB-2026-372
+- Bumped tmgmt to 1.20 to address SA-CONTRIB-2026-369
+
 12 November 2026 - Version 13.6.11
 ------------------------------
 - Fixed page_manager patches after bump to 4.1.
