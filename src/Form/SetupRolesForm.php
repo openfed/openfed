@@ -5,38 +5,38 @@ use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\user\Entity\Role;
 use Drupal\openfed\Helper;
-use Drupal\node\Entity\NodeType;
 use Drupal\user\Entity\User;
 
 /**
- * Defines a form for selecting which languages to install.
+ * Defines a form for selecting which roles to install.
  */
 class SetupRolesForm extends FormBase {
+
   /**
-   * @inheritDoc
-   */
-  public function getFormId() {
+   * {@inheritdoc}
+ */
+  public function getFormId(): string {
     return 'openfed_install_role_form';
   }
 
   /**
-   * @inheritDoc
+   * {@inheritdoc}
    */
-  public function buildForm(array $form, FormStateInterface $form_state) {
+  public function buildForm(array $form, FormStateInterface $form_state): array {
     $form['#title'] = $this->t('Set up roles');
 
     $form['role_list'] = [
       '#type' => 'checkboxes',
-      '#title' => t('Roles'),
+      '#title' => $this->t('Roles'),
       '#options' => \Drupal::service('openfed.helper')
         ->_openfed_get_roles_list(),
-      '#description' => t('By selecting the roles, the roles and their associated set of permissions will be automatically created.<br><br>
+      '#description' => $this->t('By selecting the roles, the roles and their associated set of permissions will be automatically created.<br><br>
       They can also be created after the installation, but the set of permissions will have to be defined manually.'),
     ];
 
     $form['workflow_option'] = [
       '#type' => 'radios',
-      '#title' => t('Workflow settings'),
+      '#title' => $this->t('Workflow settings'),
       '#options' => \Drupal::service('openfed.helper')
         ->_openfed_get_workflow_list(),
       '#default_value' => Helper::WORKFLOW_BASIC_CONFIG,
@@ -53,9 +53,9 @@ class SetupRolesForm extends FormBase {
   }
 
   /**
-   * @inheritDoc
+   * {@inheritdoc}
    */
-  public function submitForm(array &$form, FormStateInterface $form_state) {
+  public function submitForm(array &$form, FormStateInterface $form_state): void {
     $roles = array_filter($form_state->getValue('role_list'));
     $workflow_option = $form_state->getValue('workflow_option');
 
@@ -66,10 +66,10 @@ class SetupRolesForm extends FormBase {
       if ($role['required'] || isset($roles[$role_id])) {
         $new_role = [
           'id' => $role_id,
-          'label' => $openfed_roles[$role_id]['label'],
+          'label' => $role['label'],
           'langcode' => 'en',
           'status' => 1,
-          'weight' => $openfed_roles[$role_id]['weight'],
+          'weight' => $role['weight'],
           'permissions' => [],
         ];
 

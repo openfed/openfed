@@ -64,22 +64,38 @@ class OpenfedUpdate {
    * @param \Composer\Script\Event $event
    *   The composer script event.
    */
-  public static function upgrade(Event $event) {
+  public static function upgrade(Event $event): void {
     $arguments = $event->getArguments();
     if (array_diff($arguments, ['--force'])) {
       throw new RuntimeException('Usage: composer run-script project-upgrade -- [--force]');
     }
 
     self::getCurrentVersion();
-    self::setLatestOpenfedVersion(true);
+    self::setLatestOpenfedVersion(TRUE);
     self::overwriteFiles(TRUE, in_array('--force', $arguments, TRUE));
   }
 
+  /**
+   * Prepare composer manifests for an Openfed 14 migration.
+   *
+   * @param array $defaults
+   *   Default manifests loaded from the selected template tag.
+   * @param string $target
+   *   Target Openfed constraint to apply.
+   * @param bool $force
+   *   Whether to bypass source/target compatibility checks.
+   *
+   * @throws \JsonException
+   */
   private static function prepareOpenfed14(array $defaults, string $target, bool $force): void {
     self::checkOpenfed14Source(self::$currentOpenfedVersion, $target, $force);
     echo "Target Openfed constraint: $target\n";
     $changes = [];
-    foreach (['composer.json', 'composer.openfed.json', 'composer.patches.json'] as $name) {
+    foreach ([
+      'composer.json',
+      'composer.openfed.json',
+      'composer.patches.json',
+    ] as $name) {
       $files[$name] = self::decodeManifest(self::readContents($name), $name);
       $before[$name] = json_encode($files[$name], JSON_THROW_ON_ERROR);
     }
@@ -101,6 +117,15 @@ class OpenfedUpdate {
     echo "Review the Composer changes before running composer update -W.\n";
   }
 
+  /**
+   * Read a local or remote file path.
+   *
+   * @param string $path
+   *   The path or URL to read.
+   *
+   * @return string
+   *   The loaded contents.
+   */
   private static function readContents(string $path): string {
     $context = stream_context_create(['http' => ['timeout' => 15]]);
     $contents = @file_get_contents($path, FALSE, $context);
@@ -110,6 +135,18 @@ class OpenfedUpdate {
     return $contents;
   }
 
+  /**
+   * Decode and validate a JSON manifest.
+   *
+   * @param string $contents
+   *   Raw JSON contents.
+   * @param string $name
+   *   Manifest name, used in error messages.
+   *
+   * @return \stdClass
+   *   The decoded JSON object.
+   * @throws \JsonException
+   */
   private static function decodeManifest(string $contents, string $name): stdClass {
     $manifest = json_decode($contents, FALSE, 512, JSON_THROW_ON_ERROR);
     if (!$manifest instanceof stdClass) {
@@ -118,6 +155,16 @@ class OpenfedUpdate {
     return $manifest;
   }
 
+  /**
+   * Validate whether the current constraint can migrate to the target.
+   *
+   * @param mixed $current
+   *   Current Openfed constraint value.
+   * @param string $target
+   *   Requested target Openfed constraint.
+   * @param bool $force
+   *   Whether compatibility checks should be skipped.
+   */
   private static function checkOpenfed14Source(mixed $current, string $target, bool $force): void {
     if ($force) {
       return;
@@ -137,6 +184,20 @@ class OpenfedUpdate {
     }
   }
 
+  /**
+   * Read a manifest from the downloaded template archive.
+   *
+   * @param \ZipArchive $zip
+   *   The opened archive.
+   * @param string $directory
+   *   Extracted template directory name inside the archive.
+   * @param string $name
+   *   Manifest file name.
+   *
+   * @return \stdClass
+   *   Decoded manifest object.
+   * @throws \JsonException
+   */
   private static function readTemplateManifest(\ZipArchive $zip, string $directory, string $name): stdClass {
     $contents = $zip->getFromName("$directory/$name");
     if ($contents === FALSE) {
@@ -145,9 +206,21 @@ class OpenfedUpdate {
     return self::decodeManifest($contents, $name);
   }
 
+  /**
+   * Download a template tag archive and execute a callback with it.
+   *
+   * @param string $tag
+   *   The template tag to download.
+   * @param callable $useArchive
+   *   Callback receiving the opened archive.
+   *
+   * @return mixed
+   *   Callback return value.
+   */
   private static function withTemplateArchive(string $tag, callable $useArchive): mixed {
     $url = self::$openfedZip . $tag . '.zip';
     $archive = tmpfile();
+    $result = NULL;
     if ($archive === FALSE) {
       throw new RuntimeException('Cannot create temporary template archive.');
     }
@@ -161,7 +234,7 @@ class OpenfedUpdate {
         throw new RuntimeException("Cannot open the openfed-project $tag archive.");
       }
       try {
-        return $useArchive($zip);
+        $result = $useArchive($zip);
       }
       finally {
         $zip->close();
@@ -170,8 +243,21 @@ class OpenfedUpdate {
     finally {
       fclose($archive);
     }
+
+    return $result;
   }
 
+  /**
+   * Return an object section from a manifest, creating it when needed.
+   *
+   * @param \stdClass $data
+   *   Manifest object to read from.
+   * @param string $key
+   *   Property name to read.
+   *
+   * @return \stdClass
+   *   Existing or newly created object section.
+   */
   private static function objectSection(stdClass $data, string $key): stdClass {
     if (!property_exists($data, $key)) {
       $data->$key = new stdClass();
@@ -182,6 +268,16 @@ class OpenfedUpdate {
     return $data->$key;
   }
 
+  /**
+   * Set a migration value and reject conflicting pre-existing values.
+   *
+   * @param \stdClass $data
+   *   Manifest object that owns the setting.
+   * @param string $key
+   *   Setting name.
+   * @param mixed $value
+   *   Value to set.
+   */
   private static function setMigrationValue(stdClass $data, string $key, mixed $value): void {
     if (property_exists($data, $key) && $data->$key !== $value) {
       throw new RuntimeException("Conflicting $key setting; review this configuration manually.");
@@ -189,6 +285,16 @@ class OpenfedUpdate {
     $data->$key = $value;
   }
 
+  /**
+   * Apply Openfed 14 migration changes to loaded composer manifests.
+   *
+   * @param array $files
+   *   Loaded local composer manifests keyed by file name.
+   * @param array $defaults
+   *   Template manifests keyed by file name.
+   * @param string $target
+   *   Target Openfed constraint.
+   */
   private static function migrateOpenfed14(array $files, array $defaults, string $target): void {
     $root = $files['composer.json'];
     $openfed = $files['composer.openfed.json'];
@@ -234,7 +340,10 @@ class OpenfedUpdate {
         throw new RuntimeException('Legacy installer is in require-dev; remove that custom requirement manually.');
       }
       unset($require->{'oomphinc/composer-installers-extender'});
-      foreach (['cweagans/composer-patches', 'szeidler/composer-patches-cli'] as $package) {
+      foreach ([
+        'cweagans/composer-patches',
+        'szeidler/composer-patches-cli',
+      ] as $package) {
         $constraint = $templateOpenfed->require->$package ?? NULL;
         if (!is_string($constraint)) {
           throw new RuntimeException("The project template is missing the $package requirement.");
@@ -264,7 +373,10 @@ class OpenfedUpdate {
           throw new RuntimeException('installer-types must be an array.');
         }
         $extra->{'installer-types'} = array_values(array_unique(array_merge(
-          array_diff($extra->{'installer-types'}, ['openfed-ckeditor-plugin', 'openfed-ckeditor-template']),
+          array_diff($extra->{'installer-types'}, [
+            'openfed-ckeditor-plugin',
+            'openfed-ckeditor-template',
+          ]),
           $defaults[$name]->extra->{'installer-types'},
         )));
       }
@@ -275,7 +387,10 @@ class OpenfedUpdate {
         if (!is_array($selectors)) {
           throw new RuntimeException("Installer path $path must contain an array.");
         }
-        $selectors = array_values(array_diff($selectors, ['type:openfed-ckeditor-plugin', 'type:openfed-ckeditor-template']));
+        $selectors = array_values(array_diff($selectors, [
+          'type:openfed-ckeditor-plugin',
+          'type:openfed-ckeditor-template',
+        ]));
         if (in_array('type:drupal-library', $selectors, TRUE)) {
           $libraryPathFound = TRUE;
           if (!in_array('type:theme-library', $selectors, TRUE)) {
@@ -296,7 +411,11 @@ class OpenfedUpdate {
 
     $plugins = self::objectSection(self::objectSection($root, 'config'), 'allow-plugins');
     $plugins->{'oomphinc/composer-installers-extender'} = FALSE;
-    foreach (['mnsami/composer-custom-directory-installer', 'symfony/runtime', 'cweagans/composer-patches'] as $plugin) {
+    foreach ([
+      'mnsami/composer-custom-directory-installer',
+      'symfony/runtime',
+      'cweagans/composer-patches',
+    ] as $plugin) {
       $allowed = $template->config->{'allow-plugins'}->$plugin ?? NULL;
       if (!is_bool($allowed)) {
         throw new RuntimeException("The project template is missing an allow-plugins default for $plugin.");
@@ -325,10 +444,20 @@ class OpenfedUpdate {
     }
   }
 
+  /**
+   * Overwrite project files from the latest or target template release.
+   *
+   * @param bool $upgrade
+   *   Whether to run upgrade mode.
+   * @param bool $force
+   *   Whether to bypass upgrade source checks.
+   *
+   * @throws \JsonException
+   */
   private static function overwriteFiles(bool $upgrade = FALSE, bool $force = FALSE): void {
     $extractPath = self::$latestOpenfedVersion;
     $directory = "openfed-project-$extractPath";
-    $extracted = self::withTemplateArchive($extractPath, static function (\ZipArchive $zip) use ($directory, $extractPath, $upgrade, $force): bool {
+    $extracted = self::withTemplateArchive($extractPath, static function(\ZipArchive $zip) use ($directory, $extractPath, $upgrade, $force): bool {
       if ($upgrade) {
         $profile = self::readTemplateManifest($zip, $directory, 'composer.openfed.json');
         $target = $profile->require->{'openfed/openfed'} ?? NULL;
@@ -465,12 +594,12 @@ class OpenfedUpdate {
    * @return bool
    *   True if there's a new version, false otherwise.
    */
-  private static function newVersionExists() {
+  private static function newVersionExists(): bool {
     $current_version = self::$currentOpenfedVersion;
 
     // If current version is dev, we don't need to check if there's a newer
     // version.
-    if (strpos($current_version, 'dev') !== FALSE) {
+    if (str_contains($current_version, 'dev')) {
       return FALSE;
     }
 
@@ -478,12 +607,9 @@ class OpenfedUpdate {
   }
 
   /**
-   * Checks if there's a more recent version of Openfed.
-   *
-   * @return bool
-   *   True if there's a new version, false otherwise.
+   * Get the current openfed version.
    */
-  private static function getCurrentVersion() {
+  private static function getCurrentVersion(): void {
     $composer_openfed = json_decode(file_get_contents('composer.openfed.json'), TRUE);
     $current_version = $composer_openfed['require']['openfed/openfed'];
 
@@ -493,11 +619,11 @@ class OpenfedUpdate {
   /**
    * Set the latest openfed version variable.
    */
-  private static function setLatestOpenfedVersion($upgrade = false) {
+  private static function setLatestOpenfedVersion($upgrade = FALSE): void {
     $latest_openfed_version = self::availableTemplateTags();
     if (!$upgrade) {
       // Get the current major version.
-      $current_major_version = strstr(self::$currentOpenfedVersion,'.', true) . '.';
+      $current_major_version = strstr(self::$currentOpenfedVersion, '.', TRUE) . '.';
 
       // On updates we need to filter openfed versions that match the current
       // major version.
@@ -512,6 +638,12 @@ class OpenfedUpdate {
     }
   }
 
+  /**
+   * List available openfed-project release tags in descending version order.
+   *
+   * @return array
+   *   Release tags matching the expected Openfed version format.
+   */
   private static function availableTemplateTags(): array {
     $result = [];
     exec("git -c 'versionsort.suffix=-' ls-remote --tags --refs --sort='-v:refname' " . escapeshellarg(self::$openfedRepo), $result, $status);

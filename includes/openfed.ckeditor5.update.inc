@@ -437,9 +437,6 @@ function _openfed_update_cke_cleanup_modules(array &$sandbox) {
  *
  * @param array $sandbox
  *   The sandbox array.
- *
- * @return string
- *   Summary message.
  */
 function _openfed_update_cke_build_summary(array &$sandbox) {
   $total = $sandbox['total'];

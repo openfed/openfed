@@ -5,6 +5,7 @@
  * Profile file of Openfed that modifies the install form.
  */
 
+use Drupal\node\NodeAccessRebuild;
 use Drupal\openfed\Form\SetupLanguagesForm;
 use Drupal\openfed\Form\SetupMenusForm;
 use Drupal\openfed\Form\SetupRolesForm;
@@ -104,5 +105,5 @@ function openfed_form_install_optional_settings(array &$form, FormStateInterface
  */
 function openfed_post_install() {
   // Get rid of "The content access permissions need to be rebuilt" message.
-  node_access_rebuild();
+  \Drupal::service(NodeAccessRebuild::class)->rebuild();
 }
