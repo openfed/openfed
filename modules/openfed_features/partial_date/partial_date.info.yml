@@ -5,4 +5,3 @@ package: Field types
 core_version_requirement: ^11.4
 dependencies:
   - drupal:field
-

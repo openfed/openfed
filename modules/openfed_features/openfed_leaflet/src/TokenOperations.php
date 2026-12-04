@@ -18,7 +18,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 /**
  * Defines a class for reacting to token events.
  */
-class TokenOperations implements ContainerInjectionInterface {
+final class TokenOperations implements ContainerInjectionInterface {
 
   use StringTranslationTrait;
 
@@ -77,8 +77,10 @@ class TokenOperations implements ContainerInjectionInterface {
       // Create a specific token for each map bundle.
       $tokens['map:' . $map . ':lat-lng-zoom-height'] = [
         'name' => $this->t('Map: @label', ['@label' => $map_info['label']]),
-        'description' => $this->t('Renders a "@label" map with specified arguments (latitude+longitude+zoom+height)',
-          ['@label' => $map_info['label']]),
+        'description' => $this->t(
+          'Renders a "@label" map with specified arguments (latitude+longitude+zoom+height)',
+          ['@label' => $map_info['label']]
+        ),
         'dynamic' => TRUE,
       ];
     }
@@ -164,10 +166,12 @@ class TokenOperations implements ContainerInjectionInterface {
     }
 
     // Generate Point based on longitude and latitude.
-    $coordinates = $this->wktGenerator->wktGeneratePoint([
-      $lon,
-      $lat,
-    ]);
+    $coordinates = $this->wktGenerator->wktGeneratePoint(
+      [
+        $lon,
+        $lat,
+      ]
+    );
 
     // Process coordinates.
     $points = $this->leafletService->leafletProcessGeofield($coordinates);
@@ -184,9 +188,6 @@ class TokenOperations implements ContainerInjectionInterface {
     if (empty($map)) {
       return NULL;
     }
-
-    // Add the map to bubbleable metadata for caching.
-    $bubbleable_metadata->addCacheableDependency($map);
 
     // Add map bundle cacheability only when leaflet_layers is available.
     if ($this->moduleHandler->moduleExists('leaflet_layers') && $this->entityTypeManager->hasDefinition('map_bundle')) {

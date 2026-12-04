@@ -2,28 +2,26 @@
 
 declare(strict_types=1);
 
-use DrupalRector\Services\DrupalRectorSettings;
-use DrupalRector\Set\Drupal10SetList;
-use DrupalRector\Set\Drupal11SetList;
+//use DrupalRector\Drupal10\Rector\Deprecation\AnnotationToAttributeRector;
+//use DrupalRector\Drupal10\Rector\ValueObject\AnnotationToAttributeConfiguration;
+use DrupalRector\Set\DrupalSetList;
 use Rector\Config\RectorConfig;
 
-return static function (RectorConfig $rectorConfig): void {
-    $rectorConfig->paths([__DIR__ . '/modules/openfed_features']);
-    $rectorConfig->sets([
-        Drupal10SetList::DRUPAL_10,
-        Drupal11SetList::DRUPAL_11,
-    ]);
-    $rectorConfig->singleton(DrupalRectorSettings::class, static fn () => (new DrupalRectorSettings())
-        ->disableBackwardCompatibility()
-        ->setMinimumCoreVersionSupported('11.4.0')
-    );
-    $rectorConfig->autoloadPaths([
-        __DIR__ . '/modules/openfed_features',
-        __DIR__ . '/docroot/core',
-        __DIR__ . '/docroot/modules',
-        __DIR__ . '/docroot/profiles',
-    ]);
-    $rectorConfig->fileExtensions(['php', 'module', 'install', 'inc', 'profile', 'theme', 'engine']);
-    $rectorConfig->importNames(true, false);
-    $rectorConfig->importShortClasses(false);
-};
+return RectorConfig::configure()
+  ->withPaths([
+    __DIR__ . '/modules/openfed_features',
+  ])
+  ->withPreparedSets(typeDeclarations: TRUE)
+  ->withSets([DrupalSetList::COMPOSER_BASED])
+  ->withComposerBased(twig: TRUE, phpunit: TRUE, symfony: TRUE, drupal: TRUE);
+//  ->withConfiguredRule(AnnotationToAttributeRector::class, [
+//    new AnnotationToAttributeConfiguration('10.2.0', '12.0.0', 'Block', 'Drupal\Core\Block\Attribute\Block'),
+//    new AnnotationToAttributeConfiguration('10.2.0', '12.0.0', 'FieldType', 'Drupal\Core\Field\Attribute\FieldType'),
+//    new AnnotationToAttributeConfiguration('10.2.0', '12.0.0', 'FieldWidget', 'Drupal\Core\Field\Attribute\FieldWidget'),
+//    new AnnotationToAttributeConfiguration('10.2.0', '12.0.0', 'FieldFormatter', 'Drupal\Core\Field\Attribute\FieldFormatter'),
+//    new AnnotationToAttributeConfiguration('11.1.0', '12.0.0', 'ConfigEntityType', 'Drupal\Core\Entity\Attribute\ConfigEntityType'),
+//    new AnnotationToAttributeConfiguration('10.2.0', '12.0.0', 'Constraint', 'Drupal\Core\Validation\Attribute\Constraint'),
+//    new AnnotationToAttributeConfiguration('10.2.0', '12.0.0', 'ViewsField', 'Drupal\views\Attribute\ViewsField'),
+//    new AnnotationToAttributeConfiguration('10.3.0', '12.0.0', 'FormElement', 'Drupal\Core\Render\Attribute\FormElement'),
+//    new AnnotationToAttributeConfiguration('10.3.0', '12.0.0', 'FormElementBase', 'Drupal\Core\Render\Attribute\FormElement'),
+//  ]);

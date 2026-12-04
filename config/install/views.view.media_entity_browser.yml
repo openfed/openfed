@@ -73,6 +73,7 @@ display:
           grouping: {  }
           row_class: ''
           default_row_class: true
+          class: ''
           override: true
           sticky: false
           caption: ''

@@ -23,21 +23,20 @@
  *   The number of spaces to indent the message (default: 0).
  * @param bool $force
  *   The flag to force logging the message regardless of debug settings.
- *
  */
-function _openfed_log_message(array &$sandbox, string $message, string $severity = 'debug', int $indent = 0, bool $force = false): void {
-  // Get the debug setting from settings.php
+function _openfed_log_message(array &$sandbox, string $message, string $severity = 'debug', int $indent = 0, bool $force = FALSE): void {
+  // Get the debug setting from settings.php.
   $settings = \Drupal::service('settings');
   $show_debug = $settings->get('openfed_update_show_debug', FALSE);
 
-  // Always show success, warnings and errors, only show debug if enabled
+  // Always show success, warnings and errors, only show debug if enabled.
   if ($severity === 'success' || $severity === 'warning' || $severity === 'error' || $show_debug || $force) {
-    // Detect existing indentation in the message
+    // Detect existing indentation in the message.
     preg_match('/^(\s*)(.*)$/', $message, $matches);
     $existing_indent = $matches[1];
     $message_content = $matches[2];
 
-    // Prefix the message with an indicator
+    // Prefix the message with an indicator.
     $prefix = match ($severity) {
       'error' => '❌ ERROR: ',
       'warning' => '⚠️  WARNING: ',
@@ -46,12 +45,12 @@ function _openfed_log_message(array &$sandbox, string $message, string $severity
       '' => '',
     };
 
-    // Apply additional indentation
+    // Apply additional indentation.
     $additional_indent = str_repeat(' ', $indent);
     $sandbox['messages'][] = $additional_indent . $existing_indent . $prefix . $message_content;
   }
 
-  // Track errors separately for summary
+  // Track errors separately for summary.
   if ($severity === 'error' && !isset($sandbox['errors'])) {
     $sandbox['errors'] = 0;
   }

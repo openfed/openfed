@@ -8,7 +8,7 @@
 /**
  * Disable allowed_formats module.
  */
-function openfed_post_update_disable_allowed_formats(?array &$sandbox = null): void {
+function openfed_post_update_disable_allowed_formats(?array &$sandbox = NULL): void {
   $key_value = \Drupal::keyValue('post_update');
   $update_list = $key_value->get('existing_updates');
 

@@ -5,6 +5,7 @@
  * Profile file of Openfed that modifies the install form.
  */
 
+use Drupal\node\NodeAccessRebuild;
 use Drupal\openfed\Form\SetupLanguagesForm;
 use Drupal\openfed\Form\SetupMenusForm;
 use Drupal\openfed\Form\SetupRolesForm;
@@ -57,10 +58,6 @@ function openfed_install_tasks_alter(array &$tasks, array $install_state) {
 
 /**
  * Implements hook_form_FORM_ID_alter() for the install_configure_form() form.
- *
- * @param array $form
- * @param \Drupal\Core\Form\FormStateInterface $form_state
- * @param string $form_id
  */
 function openfed_form_install_configure_form_alter(array &$form, FormStateInterface $form_state, $form_id) {
   // Pre-populate the site name with the server name.
@@ -79,10 +76,10 @@ function openfed_form_install_configure_form_alter(array &$form, FormStateInterf
   $form['regional_settings']['extra_settings']['enable_federalheader'] = [
     '#type' => 'checkbox',
     '#title' => t('Enable Openfed federal header module'),
-    '#default_value' => 1
+    '#default_value' => 1,
   ];
 
-  // No check for updates, no need for email notifications
+  // No check for updates, no need for email notifications.
   $form['update_notifications']['enable_update_status_module']['#default_value'] = 0;
   $form['update_notifications']['enable_update_status_emails']['#default_value'] = 0;
 
@@ -104,5 +101,5 @@ function openfed_form_install_optional_settings(array &$form, FormStateInterface
  */
 function openfed_post_install() {
   // Get rid of "The content access permissions need to be rebuilt" message.
-  node_access_rebuild();
+  \Drupal::service(NodeAccessRebuild::class)->rebuild();
 }
