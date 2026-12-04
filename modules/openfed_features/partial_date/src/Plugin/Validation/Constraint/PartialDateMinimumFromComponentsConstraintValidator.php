@@ -22,7 +22,8 @@ class PartialDateMinimumFromComponentsConstraintValidator extends ConstraintVali
     $from = $value->from;
 
     // Get the file to execute validators.
-    $field_storage_definition = $value->getFieldDefinition()->getFieldStorageDefinition();
+    $field_storage_definition = $value->getFieldDefinition()
+      ->getFieldStorageDefinition();
     $minimum_components = $field_storage_definition->getSetting('minimum_components');
     foreach (partial_date_components() as $name => $label) {
       $required =

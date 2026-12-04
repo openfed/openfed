@@ -1,4 +1,5 @@
 <?php
+
 /**
  * @file
  * Install, uninstall and update hooks for Openfed.
@@ -28,8 +29,9 @@ function openfed_update_101203() {
 }
 
 /**
- * Adds "File" entity type to the "enabled_entity_types" property in the
- * "pathauto.settings.yml" configuration to fix File URL alias status issue.
+ * Adds the File entity type to pathauto enabled entity types.
+ *
+ * Fixes the File URL alias status issue in the pathauto.settings configuration.
  */
 function openfed_update_101204() {
   if (\Drupal::moduleHandler()->moduleExists('file_entity')) {
@@ -51,8 +53,7 @@ function openfed_update_101204() {
 }
 
 /**
- * Process allowed formats to provide a fix for the post update task
- * allowed_formats_post_update_formats2core.
+ * Process allowed formats to provide a fix for the post update task allowed_formats_post_update_formats2core.
  *
  * This hook will provide a fix for Openfed 12.1.x projects which were using
  * allowed_formats 2.x along with core allowed_formats. These projects may've
@@ -135,9 +136,7 @@ function openfed_update_120301(&$sandbox) {
 }
 
 /**
- * Update translatable entity reference fields to use the
- * paragraphs_classic_asymmetric widget and enable the
- * paragraphs_asymmetric_translation_widgets module if needed.
+ * Updates translatable paragraph reference widgets to paragraphs_classic_asymmetric.
  *
  * This hook scans all translatable entity reference fields for the
  * entity_reference_paragraphs widget in all form modes. If found, it enables the
@@ -231,8 +230,8 @@ function openfed_update_120500(&$sandbox) {
     $form_display = $entity_type_manager->getStorage('entity_form_display')->load($id);
     foreach ($item['fields'] as $field_name => $component) {
       $form_display->setComponent($field_name, [
-          'type' => 'paragraphs_classic_asymmetric',
-        ] + $component);
+        'type' => 'paragraphs_classic_asymmetric',
+      ] + $component);
       $updated_fields[] = sprintf(
         'Updated widget for field "%s" on entity "%s", bundle "%s", form mode "%s".',
         $field_name,

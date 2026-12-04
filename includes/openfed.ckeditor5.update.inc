@@ -92,7 +92,7 @@ function _openfed_update_cke_process_editor(array &$sandbox) {
   try {
     $entity_type_manager = \Drupal::entityTypeManager();
     $editor_storage = $entity_type_manager->getStorage('editor');
-    /** @var EditorInterface $editor */
+    /** @var \Drupal\editor\EditorInterface $editor */
     $editor = $editor_storage->load($editor_id);
 
     if (!$editor) {
@@ -174,10 +174,12 @@ function _openfed_update_cke_process_editor(array &$sandbox) {
   }
   catch (\Exception $e) {
     _openfed_log_message($sandbox, "Error migrating format {$editor_id}: " . $e->getMessage(), 'error');
-    \Drupal::logger('openfed')->error('CKEditor migration error for @editor_id: @message', [
-      '@editor_id' => $editor_id,
-      '@message' => $e->getMessage(),
-    ]);
+    \Drupal::logger('openfed')->error(
+      'CKEditor migration error for @editor_id: @message', [
+        '@editor_id' => $editor_id,
+        '@message' => $e->getMessage(),
+      ]
+    );
   }
 
   _openfed_update_cke_update_progress($sandbox);
@@ -217,7 +219,7 @@ function _openfed_update_cke_get_enabled_buttons(EditorInterface $editor) {
  *   Messages from the core migration service.
  */
 function _openfed_update_cke_log_messages(array &$sandbox, array $migration_messages) {
-  foreach ($migration_messages as $type => $type_messages) {
+  foreach ($migration_messages as $type_messages) {
     foreach ($type_messages as $message) {
       $clean_message = strip_tags($message);
       _openfed_log_message($sandbox, "- " . $clean_message, "debug", 2);
@@ -242,7 +244,7 @@ function _openfed_update_cke_log_messages(array &$sandbox, array $migration_mess
 function _openfed_update_cke_apply_custom_migrations(&$sandbox, EditorInterface $editor, FilterFormatInterface $format, array &$settings, array $enabled_buttons) {
   _openfed_log_message($sandbox, "Starting custom migrations for format: {$format->id()}", 'debug');
 
-  # Load CKEditor migration helper functions.
+  // Load CKEditor migration helper functions.
   include_once __DIR__ . '/openfed.ckeditor5.migration.inc';
 
   $migrations = [
@@ -437,9 +439,6 @@ function _openfed_update_cke_cleanup_modules(array &$sandbox) {
  *
  * @param array $sandbox
  *   The sandbox array.
- *
- * @return string
- *   Summary message.
  */
 function _openfed_update_cke_build_summary(array &$sandbox) {
   $total = $sandbox['total'];
@@ -456,10 +455,12 @@ function _openfed_update_cke_build_summary(array &$sandbox) {
 }
 
 /**
- * Don't allow list styling in media embed previews, as it can cause unwanted
- * spacing and bullets in the editor.
+ * Don't allow list styling in media embed previews.
+ *
+ * This prevents unwanted spacing and bullets in the editor.
  *
  * @return string|void
+ *   A message indicating the result of the update, or void if no action was needed.
  */
 function _openfed_update_cke_media_embed_list_item() {
   $app_root = \Drupal::root();
@@ -481,7 +482,7 @@ function _openfed_update_cke_media_embed_list_item() {
     return;
   }
 
-  # Load CKEditor migration helper functions.
+  // Load CKEditor migration helper functions.
   include_once __DIR__ . '/openfed.ckeditor5.migration.inc';
 
   $updated_count = 0;

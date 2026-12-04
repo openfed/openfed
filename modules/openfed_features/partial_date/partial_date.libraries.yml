@@ -4,5 +4,5 @@ estimates:
     js/estimates.js: {}
   # Build up our dependencies for this page as a library. 
   dependencies:
+    - core/drupal
     - core/jquery
-#    - core/drupalSettings

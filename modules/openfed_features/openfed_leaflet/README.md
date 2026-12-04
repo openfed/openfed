@@ -1,6 +1,7 @@
 # Openfed Leaflet
 
-This module adds a custom token type to render Leaflet maps directly in token-enabled text fields.
+This module adds a custom token type to render Leaflet maps 
+directly in token-enabled text fields.
 
 ## What it does
 
@@ -55,7 +56,8 @@ General syntax:
 
 ## Where to use it
 
-Use this token in any Drupal field or configuration that supports token replacement (for example, token-enabled text outputs).
+Use this token in any Drupal field or configuration that supports token 
+replacement (for example, token-enabled text outputs).
 
 ## Troubleshooting
 
@@ -63,4 +65,3 @@ Use this token in any Drupal field or configuration that supports token replacem
 - Ensure latitude/longitude are provided and valid decimal values.
 - Ensure zoom/height values are numeric integers when provided.
 - If no map appears, verify Leaflet and Geofield modules are enabled and configured.
-

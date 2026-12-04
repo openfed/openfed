@@ -2,12 +2,13 @@
 
 ## What this module does
 
-This submodule keeps **Conditional Fields** working on content translation forms.
+This submodule keeps **Conditional Fields** working on content translation
+forms.
 
-On translation forms, Drupal's content translation handler can hide untranslatable
-fields by setting `#access = FALSE`. When those fields are conditional dependents,
-that can break Conditional Fields behavior because the dependent widgets are no
-longer present in the form tree.
+On translation forms, Drupal's content translation handler can hide
+untranslatable fields by setting `#access = FALSE`. When those fields are
+conditional dependents, that can break Conditional Fields behavior because the
+dependent widgets are no longer present in the form tree.
 
 This module provides a custom content translation handler that:
 
@@ -15,8 +16,8 @@ This module provides a custom content translation handler that:
   the "hide untranslatable fields" translation logic;
 - restores access recursively for all nested element levels;
 - on non-source translation forms, applies a `#states['disabled']` rule on leaf
-  inputs so conditional JS behavior still runs while the translated field remains
-  non-editable.
+  inputs so conditional JS behavior still runs while the translated field
+  remains non-editable.
 
 ## Disabled feature: currently supported trigger state
 
@@ -38,4 +39,3 @@ support for other trigger states such as `value`, `empty`, or `filled`.
 See:
 
 - `src/ContentTranslationHandler.php`
-

@@ -12,4 +12,3 @@
 2. Add an entity and upload a file in the new "Openfed SVG File" field.
 3. Select the "Output type" and set the required fields associated with each 
 one.
-

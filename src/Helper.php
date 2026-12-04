@@ -2,37 +2,53 @@
 
 namespace Drupal\openfed;
 
+use Drupal\Core\StringTranslation\StringTranslationTrait;
+
 /**
  * Helper class to provide some global functions.
  */
 class Helper {
 
-  const CONTENT_EDITOR_ROLE_ID = 'content_editor';
+  use StringTranslationTrait;
 
-  const CONTENT_AUTHOR_ROLE_ID = 'content_author';
+  /**
+   * The role ID for the Content Editor role.
+   */
+  const string CONTENT_EDITOR_ROLE_ID = 'content_editor';
 
-  const ADMINISTRATOR_ROLE_ID = 'administrator';
+  /**
+   * The role ID for the Content Author role.
+   */
+  const string CONTENT_AUTHOR_ROLE_ID = 'content_author';
 
-  const WORKFLOW_BASIC_CONFIG = 'basic';
+  /**
+   * The role ID for the Administrator role.
+   */
+  const string ADMINISTRATOR_ROLE_ID = 'administrator';
 
-  const WORKFLOW_ADVANCED_CONFIG = 'advanced';
+  /**
+   * The workflow configuration for basic workflow.
+   */
+  const string WORKFLOW_BASIC_CONFIG = 'basic';
+
+  /**
+   * The workflow configuration for advanced workflow.
+   */
+  const string WORKFLOW_ADVANCED_CONFIG = 'advanced';
 
   /**
    * Gets the list of potential languages.
    *
    * @return array
-   *  The language list.
+   *   The language list.
    */
-  function _openfed_get_languages_list() {
+  public function getLanguagesList(): array {
     // Set the language list. Defined order should be used to set the weight.
-    $languages_list = [
-      'nl' => t('Dutch (Nederlands)'),
-      'fr' => t('French (Français)'),
-      'de' => t('German (Deutsch)'),
+    return [
+      'nl' => $this->t('Dutch (Nederlands)'),
+      'fr' => $this->t('French (Français)'),
+      'de' => $this->t('German (Deutsch)'),
     ];
-
-    // Return.
-    return $languages_list;
   }
 
   /**
@@ -41,14 +57,13 @@ class Helper {
    * @return array
    *   The menus list.
    */
-  function _openfed_get_menus_list() {
-    $menu_list = [
-      'menu-tools-menu' => t('Tools Menu: placed at the very top of the screen.'),
-      'menu-header-menu' => t('Header Menu: placed at the header of the screen.'),
-      'menu-main-menu' => t('Main Menu: placed as the primary menu of the site.'),
-      'menu-footer-menu' => t('Footer Menu: placed at the very bottom of the screen.'),
+  public function getMenusList(): array {
+    return [
+      'menu-tools-menu' => $this->t('Tools Menu: placed at the very top of the screen.'),
+      'menu-header-menu' => $this->t('Header Menu: placed at the header of the screen.'),
+      'menu-main-menu' => $this->t('Main Menu: placed as the primary menu of the site.'),
+      'menu-footer-menu' => $this->t('Footer Menu: placed at the very bottom of the screen.'),
     ];
-    return $menu_list;
   }
 
   /**
@@ -57,22 +72,21 @@ class Helper {
    * @return array
    *   The roles list.
    */
-  function _openfed_get_roles_list() {
-    $role_list = [
-      'configurator' => t('Configurator: Experienced Drupal user, can configure modules.'),
-      'user_manager' => t('User Manager: Can create new users and manage their permissions.'),
+  public function getRolesList(): array {
+    return [
+      'configurator' => $this->t('Configurator: Experienced Drupal user, can configure modules.'),
+      'user_manager' => $this->t('User Manager: Can create new users and manage their permissions.'),
     ];
-    return $role_list;
   }
 
   /**
    * Gets the name of all roles available or created by default.
    *
-   * Used to be called after install.
+   * @return array
+   *   The roles list.
    */
-  function _openfed_get_roles_list_default() {
-    // Set roles.
-    $role_key = [
+  public function getRoleListDefault(): array {
+    return [
       'authenticated' => [
         'label' => 'Authenticated',
         'weight' => 0,
@@ -122,9 +136,6 @@ class Helper {
         'permissions' => [],
       ],
     ];
-
-    // Return.
-    return $role_key;
   }
 
   /**
@@ -133,19 +144,22 @@ class Helper {
    * @return array
    *   The workflow option list.
    */
-  function _openfed_get_workflow_list() {
-    $workflow_list = [
-      self::WORKFLOW_BASIC_CONFIG => t('Basic configuration: there will be
+  public function getWorkflowList(): array {
+    return [
+      self::WORKFLOW_BASIC_CONFIG => $this->t(
+        'Basic configuration: there will be
       "Draft", "Archived" and "Published" states and content editor can change
-      transitions from one to another.'),
-      self::WORKFLOW_ADVANCED_CONFIG => t('Advanced configuration: in adition
+      transitions from one to another.'
+      ),
+      self::WORKFLOW_ADVANCED_CONFIG => $this->t(
+        'Advanced configuration: in adition
       to the basic configuration, there will be a "Needs review" state and a
       new role "Content Author" will be created. The Content Author will be
       able only to promote the content from "Draft" to "Needs review" and from
       "Archived" to "Draft". It\'s up to the Content Editor to manage
-      transitions between all the states.'),
+      transitions between all the states.'
+      ),
     ];
-    return $workflow_list;
   }
 
 }

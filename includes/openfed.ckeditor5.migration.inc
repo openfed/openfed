@@ -5,7 +5,6 @@
  * CKEditor 4 to CKEditor 5 migration helper functions.
  */
 
-use Drupal\ckeditor5\Plugin\CKEditor5PluginConfigurableInterface;
 use Drupal\editor\EditorInterface;
 use Drupal\filter\FilterFormatInterface;
 
@@ -37,9 +36,13 @@ function _openfed_migrate_anchor_link(array &$sandbox, EditorInterface $editor, 
 
   // Remove old anchor button if present (CKEditor 4 button that won't work in CKEditor 5).
   if ($has_anchor) {
-    $toolbar_items = array_values(array_filter($toolbar_items, function($item) {
-      return $item !== 'anchor';
-    }));
+    $toolbar_items = array_values(
+      array_filter(
+        $toolbar_items, function ($item) {
+          return $item !== 'anchor';
+        }
+      )
+    );
     _openfed_log_message($sandbox, "Removed anchor button from toolbar", 'debug', 4);
   }
 
@@ -131,7 +134,6 @@ function _openfed_migrate_codemirror(array &$sandbox, EditorInterface $editor, F
   _openfed_log_message($sandbox, "CodeMirror options set", 'debug', 4);
 }
 
-
 /**
  * Post-migration fix: Fix entity_embed filter and link toolbar.
  *
@@ -177,6 +179,7 @@ function _openfed_migrate_entity_embed(array &$sandbox, EditorInterface $editor,
     _openfed_log_message($sandbox, "entity_embed not enabled, skipping", 'debug', 4);
   }
 }
+
 /**
  * Post-migration fix: Fix Heading plugin - remove heading1 (H1).
  *
@@ -327,9 +330,13 @@ function _openfed_migrate_styles_remove_empty_config(array &$settings, array &$s
   $toolbar_items = $settings['toolbar']['items'] ?? [];
   $original_count = count($toolbar_items);
 
-  $toolbar_items = array_values(array_filter($toolbar_items, function($item) {
-    return $item !== 'style';
-  }));
+  $toolbar_items = array_values(
+    array_filter(
+      $toolbar_items, function ($item) {
+        return $item !== 'style';
+      }
+    )
+  );
 
   if (count($toolbar_items) < $original_count) {
     $settings['toolbar']['items'] = $toolbar_items;
@@ -359,7 +366,30 @@ function _openfed_migrate_source_editing(array &$sandbox, EditorInterface $edito
       $modified_tags = [];
 
       // Elements where we should remove the class attribute.
-      $elements_with_class = ['abbr', 'em', 'strong', 'ul', 'ol', 'li', 'table', 'caption', 'tbody', 'thead', 'tfoot', 'th', 'td', 'tr', 'blockquote', 'a', 'img', 'h2', 'h3', 'h4', 'h5', 'h6'];
+      $elements_with_class = [
+        'abbr',
+        'em',
+        'strong',
+        'ul',
+        'ol',
+        'li',
+        'table',
+        'caption',
+        'tbody',
+        'thead',
+        'tfoot',
+        'th',
+        'td',
+        'tr',
+        'blockquote',
+        'a',
+        'img',
+        'h2',
+        'h3',
+        'h4',
+        'h5',
+        'h6',
+      ];
 
       // Elements that are fully supported by CKEditor5 and should be removed entirely.
       $fully_supported_elements = ['abbr', 'em', 'strong', 'li', 'p', 'br'];
@@ -605,51 +635,53 @@ function _openfed_migrate_templates_extract_ckeditor_templates($js_file, array &
   $templates_str = $templates_match[1];
 
   // Split templates by },\s* pattern to separate individual template objects
-  // This is more reliable than trying to match the entire template with one regex
+  // This is more reliable than trying to match the entire template with one regex.
   $template_objects = preg_split('/\}\s*,\s*(?=\{|$)/', $templates_str);
 
-  // Filter out empty entries
-  $template_objects = array_filter($template_objects, function($obj) {
-    return !empty(trim($obj));
-  });
+  // Filter out empty entries.
+  $template_objects = array_filter(
+    $template_objects, function ($obj) {
+      return !empty(trim($obj));
+    }
+  );
 
   _openfed_log_message($sandbox, "Split into " . count($template_objects) . " template object(s), parsing...", 'debug', 4);
 
   $parsed_templates = [];
   foreach ($template_objects as $idx => $template_obj) {
-    // Clean up the template string
+    // Clean up the template string.
     $template_obj = trim($template_obj);
     if (empty($template_obj)) {
       continue;
     }
 
-    // Add back closing brace if it was removed by split
+    // Add back closing brace if it was removed by split.
     if (!preg_match('/\}\s*$/', $template_obj)) {
       $template_obj .= '}';
     }
 
-    // Extract title
+    // Extract title.
     if (!preg_match('/title:\s*(?:Drupal\.t\()?\s*["\']([^"\']+)["\']\s*\)?/', $template_obj, $title_match)) {
       _openfed_log_message($sandbox, "Template #" . ($idx + 1) . ": Could not extract title", 'warning', 6);
       continue;
     }
     $title = $title_match[1];
 
-    // Extract image
+    // Extract image.
     if (!preg_match('/image:\s*["\']([^"\']+)["\']/', $template_obj, $image_match)) {
       _openfed_log_message($sandbox, "Template #" . ($idx + 1) . " ('$title'): Could not extract image", 'warning', 6);
       continue;
     }
     $image = $image_match[1];
 
-    // Extract description
+    // Extract description.
     if (!preg_match('/description:\s*(?:Drupal\.t\()?\s*["\']([^"\']+)["\']\s*\)?/', $template_obj, $desc_match)) {
       _openfed_log_message($sandbox, "Template #" . ($idx + 1) . " ('$title'): Could not extract description", 'warning', 6);
       continue;
     }
     $description = $desc_match[1];
 
-    // Extract html - everything after 'html:' until the end
+    // Extract html - everything after 'html:' until the end.
     if (!preg_match('/html:\s*([\s\S]+?)(?:\s*\}?\s*$)/', $template_obj, $html_match)) {
       _openfed_log_message($sandbox, "Template #" . ($idx + 1) . " ('$title'): Could not extract html", 'warning', 6);
       continue;
@@ -823,14 +855,14 @@ function _openfed_migrate_templates_validate_and_add_styles(array $classes_to_va
   $existing_style_map = [];
   foreach ($existing_styles as $style) {
     if (isset($style['element'])) {
-      // Parse element like "<ul class='check-list'>"
+      // Parse element like "<ul class='check-list'>".
       if (preg_match('/<(\w+)\s+[^>]*class=["\']([^"\']+)["\']/', $style['element'], $matches)) {
         $tag = $matches[1];
         $class_attr = $matches[2];
         $classes = preg_split('/\s+/', trim($class_attr));
         foreach ($classes as $class) {
           if (!empty($class)) {
-            $existing_style_map[$tag][$class] = true;
+            $existing_style_map[$tag][$class] = TRUE;
           }
         }
       }
@@ -983,13 +1015,13 @@ function _openfed_migrate_copy_paste(array &$sandbox, EditorInterface $editor, F
 
     // Enable the paste filter plugin.
     $cke5_plugin_manager = \Drupal::service('plugin.manager.ckeditor5.plugin');
-    /** @var CKEditor5PluginConfigurableInterface $plugin */
+    /** @var \Drupal\ckeditor5\Plugin\CKEditor5PluginConfigurableInterface $plugin */
     $plugin = $cke5_plugin_manager->getPlugin('ckeditor5_paste_filter_pasteFilter', $editor);
     $settings['plugins']['ckeditor5_paste_filter_pasteFilter'] = $plugin->getConfiguration();
     $settings['plugins']['ckeditor5_paste_filter_pasteFilter']['enabled'] = TRUE;
   }
   catch (\Exception $e) {
-    _openfed_log_message($sandbox, "Failed to enable ckeditor5_paste_filter module: " . $e->getMessage(), 'error', 4) ;
+    _openfed_log_message($sandbox, "Failed to enable ckeditor5_paste_filter module: " . $e->getMessage(), 'error', 4);
   }
 }
 
@@ -1029,7 +1061,7 @@ function _openfed_migrate_media_embed_resize(array &$sandbox, EditorInterface $e
 
     // Enable the media resize plugin.
     $cke5_plugin_manager = \Drupal::service('plugin.manager.ckeditor5.plugin');
-    /** @var CKEditor5PluginConfigurableInterface $plugin */
+    /** @var \Drupal\ckeditor5\Plugin\CKEditor5PluginConfigurableInterface $plugin */
     $plugin = $cke5_plugin_manager->getPlugin('ckeditor_media_resize_mediaResize', $editor);
     $settings['plugins']['ckeditor_media_resize_mediaResize'] = $plugin->getConfiguration();
 
@@ -1046,8 +1078,9 @@ function _openfed_migrate_media_embed_resize(array &$sandbox, EditorInterface $e
     // Only proceed with adjusting filter settings if the filter_resize_media filter is not enabled.
     if (!isset($filters['filter_resize_media']) || !$filters['filter_resize_media']['status']) {
       // Calculate the weight: should run before media_embed filter.
-      $media_embed_weight = isset($filters['media_embed']['weight']) ? $filters['media_embed']['weight'] : 0;
-      // Set weight to be 2 less than media_embed (more negative = earlier execution).
+      $media_embed_weight = $filters['media_embed']['weight'] ?? 0;
+      // Set weight to be 2 less than media_embed
+      // (more negative = earlier execution).
       $resize_filter_weight = $media_embed_weight - 2;
 
       $filter_resize_media = $filter_manager->createInstance('filter_resize_media');
@@ -1069,17 +1102,18 @@ function _openfed_migrate_media_embed_resize(array &$sandbox, EditorInterface $e
 }
 
 /**
- * Refactor ckeditor_stylesheets to ckeditor5-stylesheets in theme.info.yml
- * files.
+ * Refactors ckeditor_stylesheets to ckeditor5-stylesheets in theme info files.
  *
- * This function:
- * - Finds all theme.info.yml files in custom themes
- * - Replaces ckeditor_stylesheets with ckeditor5-stylesheets
- * - Updates SCSS files to use .ck-content instead of .cke_editable
- * - Removes CKEditor 4 specific styles like .cke_panel_listItem
+ * This function performs the following tasks:
+ * <ul>
+ *   <li>Finds all custom theme .info.yml files.</li>
+ *   <li>Replaces the ckeditor_stylesheets key with ckeditor5-stylesheets.</li>
+ *   <li>Updates SCSS selectors from .cke_editable to .ck-content.</li>
+ *   <li>Removes CKEditor 4-specific styles such as .cke_panel_listItem.</li>
+ * </ul>
  *
  * @param array $sandbox
- *   The sandbox array.
+ *   Batch sandbox state.
  */
 function _openfed_refactor_ckeditor_stylesheets(array &$sandbox) {
   _openfed_log_message($sandbox, "Refactoring ckeditor_stylesheets in theme.info.yml files...", 'debug');
@@ -1164,8 +1198,7 @@ function _openfed_refactor_ckeditor_stylesheets(array &$sandbox) {
 }
 
 /**
- * Extract CSS paths from ckeditor_stylesheets section in theme.info.yml
- * content.
+ * Extract CSS paths from ckeditor_stylesheets section in theme.info.yml.
  *
  * @param string $content
  *   The content of the .info.yml file.

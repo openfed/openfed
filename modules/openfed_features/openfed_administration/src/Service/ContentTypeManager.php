@@ -4,6 +4,8 @@ namespace Drupal\openfed_administration\Service;
 
 use Drupal\content_translation\ContentTranslationManagerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Form\FormStateInterface;
+use Drupal\workflows\WorkflowInterface;
 
 /**
  * Provides helper methods for content types managements.
@@ -12,25 +14,20 @@ class ContentTypeManager {
 
   /**
    * The entity type manager.
-   *
-   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
    */
-  protected $entityTypeManager;
+  protected EntityTypeManagerInterface $entityTypeManager;
 
   /**
    * The content translation manager.
-   *
-   * @var \Drupal\content_translation\ContentTranslationManagerInterface
    */
-  protected $contentTranslationManager;
+  protected ContentTranslationManagerInterface $contentTranslationManager;
 
   /**
    * Constructs a ContentTypeManager object.
    *
    * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
    *   The entity type manager.
-   *
-   * @param ContentTranslationManagerInterface $content_translation_manager
+   * @param \Drupal\content_translation\ContentTranslationManagerInterface $content_translation_manager
    *   The content translation manager.
    */
   public function __construct(EntityTypeManagerInterface $entity_type_manager, ContentTranslationManagerInterface $content_translation_manager) {
@@ -44,14 +41,16 @@ class ContentTypeManager {
    * @param string $content_type_name
    *   The machine name of the content type.
    */
-  public function addWorkflowToBundle(string $content_type_name) {
-    $workflow = $this->entityTypeManager->getStorage('workflow')->load('openfed_workflow');
+  public function addWorkflowToBundle(string $content_type_name): void {
+    $workflow = $this->entityTypeManager->getStorage('workflow')
+      ->load('openfed_workflow');
 
     if (!$workflow instanceof WorkflowInterface) {
       return;
     }
 
-    $workflow->getTypePlugin()->addEntityTypeAndBundle('node', $content_type_name);
+    $workflow->getTypePlugin()
+      ->addEntityTypeAndBundle('node', $content_type_name);
     $workflow->save();
   }
 
@@ -66,11 +65,13 @@ class ContentTypeManager {
    * @throws \Drupal\Component\Plugin\Exception\InvalidPluginDefinitionException
    * @throws \Drupal\Component\Plugin\Exception\PluginNotFoundException
    */
-  public function assignPermissionsToRoles(string $content_type_name) {
-    $roles = $this->entityTypeManager->getStorage('user_role')->loadMultiple([
-      'content_editor',
-      'content_author',
-    ]);
+  public function assignPermissionsToRoles(string $content_type_name): void {
+    $roles = $this->entityTypeManager->getStorage('user_role')->loadMultiple(
+      [
+        'content_editor',
+        'content_author',
+      ]
+    );
 
     /** @var \Drupal\user\RoleInterface $role */
     foreach ($roles as $role) {
@@ -95,7 +96,6 @@ class ContentTypeManager {
       }
       $role->save();
     }
-
   }
 
   /**
@@ -104,8 +104,43 @@ class ContentTypeManager {
    * @param string $content_type_name
    *   The machine name of the content type.
    */
-  public function enableTranslation($content_type_name) {
+  public function enableTranslation(string $content_type_name): void {
     $this->contentTranslationManager->setEnabled('node', $content_type_name, TRUE);
+  }
+
+  /**
+   * Applies default Openfed configuration after creating a content type.
+   */
+  public function applyDefaultConfigToNodeType(FormStateInterface $form_state): void {
+    if (!$form_state->getValue('copy_default_config')) {
+      return;
+    }
+
+    $bundle = $form_state->getFormObject()->getEntity();
+
+    // Create the content type for the installed languages.
+    $form_state->setValue(
+      [
+        'language_configuration',
+        'langcode',
+      ], 'current_interface'
+    );
+    $form_state->setValue(
+      [
+        'language_configuration',
+        'content_translation',
+      ], TRUE
+    );
+    $bundle->save();
+
+    // Add content moderation to the new content type.
+    $this->addWorkflowToBundle($bundle->id());
+
+    // Enable translation for the new content type.
+    $this->enableTranslation($bundle->id());
+
+    // Add Permissions to the roles.
+    $this->assignPermissionsToRoles($bundle->id());
   }
 
 }

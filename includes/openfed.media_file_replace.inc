@@ -54,10 +54,12 @@ function _openfed_configure_media_file_replace(): array {
       continue;
     }
 
-    $displays = $display_storage->loadByProperties([
-      'targetEntityType' => 'media',
-      'bundle' => $media_type->id(),
-    ]);
+    $displays = $display_storage->loadByProperties(
+      [
+        'targetEntityType' => 'media',
+        'bundle' => $media_type->id(),
+      ]
+    );
     $has_default = FALSE;
     foreach ($displays as $display) {
       if ($display->getMode() !== 'default') {
@@ -81,10 +83,12 @@ function _openfed_configure_media_file_replace(): array {
       $before = $display->toArray();
       $weight = ($component['weight'] ?? 0) + 1;
       $region = $component['region'] ?? 'content';
-      $display->setComponent('replace_file', [
+      $display->setComponent(
+        'replace_file', [
           'weight' => $weight,
           'region' => $region,
-        ] + ($replacement ?? []));
+        ] + ($replacement ?? [])
+      );
 
       // Make room immediately after the source, preserving other field order.
       $components = $display->getComponents();
@@ -120,7 +124,8 @@ function _openfed_configure_media_file_replace(): array {
   }
 
   if ($messages) {
-    array_unshift($messages,
+    array_unshift(
+      $messages,
       'Media file replacement: only the default form mode is configured automatically.',
       'Other form displays are left unchanged. Review their Manage form display settings and enable or position "Replace file" if appropriate.'
     );

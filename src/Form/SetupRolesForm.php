@@ -1,44 +1,77 @@
 <?php
+
 namespace Drupal\openfed\Form;
 
+use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Extension\ModuleInstallerInterface;
 use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
-use Drupal\user\Entity\Role;
 use Drupal\openfed\Helper;
-use Drupal\node\Entity\NodeType;
-use Drupal\user\Entity\User;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
- * Defines a form for selecting which languages to install.
+ * Defines a form for selecting which roles to install.
  */
 class SetupRolesForm extends FormBase {
+
   /**
-   * @inheritDoc
+   * Constructs a new SetupRolesForm.
+   *
+   * @param \Drupal\openfed\Helper $openfedHelper
+   *   The OpenFed helper service.
+   * @param \Drupal\Core\Config\ConfigFactoryInterface $configFactory
+   *   The config factory service.
+   * @param \Drupal\Core\Extension\ModuleInstallerInterface $moduleInstaller
+   *   The module installer service.
+   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
+   *   The entity type manager service.
    */
-  public function getFormId() {
+  public function __construct(
+    protected readonly Helper $openfedHelper,
+    protected $configFactory,
+    protected readonly ModuleInstallerInterface $moduleInstaller,
+    protected readonly EntityTypeManagerInterface $entityTypeManager,
+  ) {}
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container): self {
+    return new self(
+      $container->get('openfed.helper'),
+      $container->get('config.factory'),
+      $container->get('module_installer'),
+      $container->get('entity_type.manager'),
+    );
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getFormId(): string {
     return 'openfed_install_role_form';
   }
 
   /**
-   * @inheritDoc
+   * {@inheritdoc}
    */
-  public function buildForm(array $form, FormStateInterface $form_state) {
+  public function buildForm(array $form, FormStateInterface $form_state): array {
     $form['#title'] = $this->t('Set up roles');
 
     $form['role_list'] = [
       '#type' => 'checkboxes',
-      '#title' => t('Roles'),
-      '#options' => \Drupal::service('openfed.helper')
-        ->_openfed_get_roles_list(),
-      '#description' => t('By selecting the roles, the roles and their associated set of permissions will be automatically created.<br><br>
-      They can also be created after the installation, but the set of permissions will have to be defined manually.'),
+      '#title' => $this->t('Roles'),
+      '#options' => $this->openfedHelper->getRolesList(),
+      '#description' => $this->t(
+        'By selecting the roles, the roles and their associated set of permissions will be automatically created.<br><br>
+      They can also be created after the installation, but the set of permissions will have to be defined manually.'
+      ),
     ];
 
     $form['workflow_option'] = [
       '#type' => 'radios',
-      '#title' => t('Workflow settings'),
-      '#options' => \Drupal::service('openfed.helper')
-        ->_openfed_get_workflow_list(),
+      '#title' => $this->t('Workflow settings'),
+      '#options' => $this->openfedHelper->getWorkflowList(),
       '#default_value' => Helper::WORKFLOW_BASIC_CONFIG,
     ];
 
@@ -53,29 +86,29 @@ class SetupRolesForm extends FormBase {
   }
 
   /**
-   * @inheritDoc
+   * {@inheritdoc}
    */
-  public function submitForm(array &$form, FormStateInterface $form_state) {
+  public function submitForm(array &$form, FormStateInterface $form_state): void {
     $roles = array_filter($form_state->getValue('role_list'));
     $workflow_option = $form_state->getValue('workflow_option');
 
-    $openfed_roles = \Drupal::service('openfed.helper')
-      ->_openfed_get_roles_list_default();
+    $openfed_roles = $this->openfedHelper->getRoleListDefault();
+    $role_storage = $this->entityTypeManager->getStorage('user_role');
 
     foreach ($openfed_roles as $role_id => $role) {
       if ($role['required'] || isset($roles[$role_id])) {
         $new_role = [
           'id' => $role_id,
-          'label' => $openfed_roles[$role_id]['label'],
+          'label' => $role['label'],
           'langcode' => 'en',
           'status' => 1,
-          'weight' => $openfed_roles[$role_id]['weight'],
+          'weight' => $role['weight'],
           'permissions' => [],
         ];
 
         // Create role.
-        if (!Role::load($new_role['id'])) {
-          Role::create($new_role)->save();
+        if (!$role_storage->load($new_role['id'])) {
+          $role_storage->create($new_role)->save();
         }
       }
     }
@@ -84,18 +117,19 @@ class SetupRolesForm extends FormBase {
     if (!empty($workflow_option) && $workflow_option == Helper::WORKFLOW_ADVANCED_CONFIG) {
       // Remove the default openfed_workflow configuration to be re-created
       // during install process of openfed_workflow module.
-      \Drupal::configFactory()->getEditable('workflows.workflow.openfed_workflow')->delete();
+      $this->configFactory->getEditable('workflows.workflow.openfed_workflow')
+        ->delete();
       // Enable Advanced Workflow configuration.
-      \Drupal::service('module_installer')->install(['openfed_workflow']);
+      $this->moduleInstaller->install(['openfed_workflow']);
     }
 
     // For user managers, we just need to add a new permission to assign user
     // manager roles.
     $user_manager_role_conf = 'user.role.user_manager';
-    $user_manager_new_permissions = array(
+    $user_manager_new_permissions = [
       'assign user_manager role',
-    );
-    $config = \Drupal::configFactory()->getEditable($user_manager_role_conf);
+    ];
+    $config = $this->configFactory->getEditable($user_manager_role_conf);
     $config->set(
       'permissions',
       array_merge($config->get('permissions'), $user_manager_new_permissions)
@@ -103,8 +137,11 @@ class SetupRolesForm extends FormBase {
     $config->save();
 
     // It's required that user 1 is set with Administratior role.
-    $user_admin = User::load(1);
-    $user_admin->addRole(Helper::ADMINISTRATOR_ROLE_ID);
-    $user_admin->save();
+    $user_admin = $this->entityTypeManager->getStorage('user')->load(1);
+    if ($user_admin) {
+      $user_admin->addRole(Helper::ADMINISTRATOR_ROLE_ID);
+      $user_admin->save();
+    }
   }
+
 }
