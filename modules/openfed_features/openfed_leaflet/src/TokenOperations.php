@@ -45,7 +45,7 @@ class TokenOperations implements ContainerInjectionInterface {
   /**
    * {@inheritdoc}
    */
-  public static function create(ContainerInterface $container) {
+  public static function create(ContainerInterface $container): static {
     return new static(
       $container->get('leaflet.service'),
       $container->get('geofield.wkt_generator'),
@@ -184,9 +184,6 @@ class TokenOperations implements ContainerInjectionInterface {
     if (empty($map)) {
       return NULL;
     }
-
-    // Add the map to bubbleable metadata for caching.
-    $bubbleable_metadata->addCacheableDependency($map);
 
     // Add map bundle cacheability only when leaflet_layers is available.
     if ($this->moduleHandler->moduleExists('leaflet_layers') && $this->entityTypeManager->hasDefinition('map_bundle')) {

@@ -6,6 +6,7 @@ use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
 use Drupal\Core\Link;
 use Drupal\Core\Url;
+use Drupal\views\Attribute\ViewsField;
 use Drupal\views\Plugin\views\field\FieldPluginBase;
 use Drupal\views\ResultRow;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -14,17 +15,14 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * Field handler for showing links to translations available for a entity.
  *
  * @ingroup views_field_handlers
- *
- * @ViewsField("entity_translations")
  */
+#[ViewsField('entity_translations')]
 class EntityTranslations extends FieldPluginBase {
 
   /**
    * The language manager.
-   *
-   * @var \Drupal\Core\Language\LanguageManagerInterface
    */
-  protected $languageManager;
+  protected LanguageManagerInterface $languageManager;
 
   /**
    * Constructs a new RenderedEntity object.
@@ -47,7 +45,7 @@ class EntityTranslations extends FieldPluginBase {
   /**
    * {@inheritdoc}
    */
-  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
     return new static(
       $configuration,
       $plugin_id,
@@ -59,14 +57,14 @@ class EntityTranslations extends FieldPluginBase {
   /**
    * {@inheritdoc}
    */
-  public function query() {
+  public function query(): void {
     // No query.
   }
 
   /**
    * {@inheritdoc}
    */
-  public function buildOptionsForm(&$form, FormStateInterface $form_state) {
+  public function buildOptionsForm(&$form, FormStateInterface $form_state): void {
     // Get all the enabled site languages.
     $languages = $this->languageManager->getLanguages();
     $entity_languages_options = [];
@@ -89,7 +87,7 @@ class EntityTranslations extends FieldPluginBase {
   /**
    * {@inheritdoc}
    */
-  public function submitOptionsForm(&$form, FormStateInterface $form_state) {
+  public function submitOptionsForm(&$form, FormStateInterface $form_state): void {
     parent::submitOptionsForm($form, $form_state);
     $path = ['options', 'entity_languages'];
     $form_state->setValue($path, self::normalizeExcludedLanguages($form_state->getValue($path)));
@@ -114,7 +112,7 @@ class EntityTranslations extends FieldPluginBase {
   /**
    * {@inheritdoc}
    */
-  public function render(ResultRow $values) {
+  public function render(ResultRow $values): array {
     /** @var \Drupal\Core\Entity\ContentEntityInterface $entity */
     $entity = $values->_entity;
     $entity_id = $entity->id();
@@ -135,7 +133,6 @@ class EntityTranslations extends FieldPluginBase {
     if (is_array($language_options)) {
       foreach ($language_options as $language_prefix => $value) {
         $language_name = $this->languageManager->getLanguageName($language_prefix);
-
         if ($entity->hasTranslation($language_prefix)) {
           $options = [
             'language' => $languages[$language_prefix],
@@ -178,7 +175,7 @@ class EntityTranslations extends FieldPluginBase {
   /**
    * {@inheritdoc}
    */
-  protected function defineOptions() {
+  protected function defineOptions(): array {
     $options = parent::defineOptions();
     // Field options is empty by default since we don't want to exclude any
     // language.
