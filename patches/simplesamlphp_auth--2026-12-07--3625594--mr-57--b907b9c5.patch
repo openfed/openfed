@@ -1,0 +1,24 @@
+From b907b9c5c64e1cf0eaf047d4e8e0baa5ab5e8547 Mon Sep 17 00:00:00 2001
+From: Luke Leber <lal65@psu.edu>
+Date: Thu, 24 Sep 2026 08:56:11 -0400
+Subject: [PATCH] Make nullable types explicit
+
+---
+ src/Service/SimplesamlphpAuthManager.php | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/Service/SimplesamlphpAuthManager.php b/src/Service/SimplesamlphpAuthManager.php
+index 0c81d9d..cd6e414 100644
+--- a/src/Service/SimplesamlphpAuthManager.php
++++ b/src/Service/SimplesamlphpAuthManager.php
+@@ -104,7 +104,7 @@ class SimplesamlphpAuthManager {
+    * @param \SimpleSAML\Configuration $config
+    *   \SimpleSAML\Configuration instance.
+    */
+-  public function __construct(ConfigFactoryInterface $config_factory, AccountInterface $current_user, AdminContext $admin_context, ModuleHandlerInterface $module_handler, RequestStack $request_stack, MessengerInterface $messenger, Simple $instance = NULL, Configuration $config = NULL) {
++  public function __construct(ConfigFactoryInterface $config_factory, AccountInterface $current_user, AdminContext $admin_context, ModuleHandlerInterface $module_handler, RequestStack $request_stack, MessengerInterface $messenger, ?Simple $instance = NULL, ?Configuration $config = NULL) {
+     $this->config = $config_factory
+       ->get('simplesamlphp_auth.settings');
+     $this->currentUser = $current_user;
+--
+GitLab

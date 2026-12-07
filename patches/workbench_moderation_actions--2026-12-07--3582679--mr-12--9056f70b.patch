@@ -1,0 +1,33 @@
+From 9056f70b35b6071b28f239f4adee3d61a6260f3d Mon Sep 17 00:00:00 2001
+From: Michal Gow <seogow@gmail.com>
+Date: Wed, 1 Apr 2026 16:43:12 +0100
+Subject: [PATCH] Explicitly marking nullable parameters.
+
+---
+ src/Plugin/Action/StateChange.php | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/src/Plugin/Action/StateChange.php b/src/Plugin/Action/StateChange.php
+index cd01025..6099b5c 100755
+--- a/src/Plugin/Action/StateChange.php
++++ b/src/Plugin/Action/StateChange.php
+@@ -79,7 +79,7 @@ final class StateChange extends ActionBase implements ContainerFactoryPluginInte
+   /**
+    * {@inheritdoc}
+    */
+-  public function execute(ContentEntityInterface $entity = NULL) {
++  public function execute(?ContentEntityInterface $entity = NULL) {
+     if ($entity && !$this->moderationInfo->isModeratableEntity($entity)) {
+       $this->messenger->addMessage($this->t('One or more entities were skipped as they are under moderation and may not be directly published or unpublished.'));
+       return;
+@@ -132,7 +132,7 @@ final class StateChange extends ActionBase implements ContainerFactoryPluginInte
+   /**
+    * {@inheritdoc}
+    */
+-  public function access($object, AccountInterface $account = NULL, $return_as_object = FALSE) {
++  public function access($object, ?AccountInterface $account = NULL, $return_as_object = FALSE) {
+     /** @var \Drupal\Core\Entity\ContentEntityInterface $object */
+     $object = $this->loadLatestRevision($object);
+     $from = $object->get('moderation_state')->target_id;
+--
+GitLab

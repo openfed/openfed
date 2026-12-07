@@ -1,0 +1,53 @@
+From 8fe75cb8b8f91a50381d413f8e5a9c8dbfcf94bd Mon Sep 17 00:00:00 2001
+From: Rajab Natshah <rajabn@gmail.com>
+Date: Tue, 9 Dec 2025 19:43:51 +0300
+Subject: [PATCH] fix: #3562288 PHP 8.4 - Implicit Nullable Parameters for
+ Google Analytics
+
+---
+ src/Plugin/migrate/process/GoogleAnalyticsParameterPages.php  | 2 +-
+ src/Plugin/migrate/process/GoogleAnalyticsVisibilityPages.php | 2 +-
+ src/Plugin/migrate/process/GoogleAnalyticsVisibilityRoles.php | 2 +-
+ 3 files changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/src/Plugin/migrate/process/GoogleAnalyticsParameterPages.php b/src/Plugin/migrate/process/GoogleAnalyticsParameterPages.php
+index 6ae5fb1..95d2ce1 100644
+--- a/src/Plugin/migrate/process/GoogleAnalyticsParameterPages.php
++++ b/src/Plugin/migrate/process/GoogleAnalyticsParameterPages.php
+@@ -49,7 +49,7 @@ class GoogleAnalyticsParameterPages extends ProcessPluginBase implements Contain
+   /**
+    * {@inheritdoc}
+    */
+-  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition, MigrationInterface $migration = NULL) {
++  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition, ?MigrationInterface $migration = NULL) {
+     $migration_configuration = [
+       'migration' => [
+         'd6_user_role',
+diff --git a/src/Plugin/migrate/process/GoogleAnalyticsVisibilityPages.php b/src/Plugin/migrate/process/GoogleAnalyticsVisibilityPages.php
+index 45fe8bf..df2be84 100644
+--- a/src/Plugin/migrate/process/GoogleAnalyticsVisibilityPages.php
++++ b/src/Plugin/migrate/process/GoogleAnalyticsVisibilityPages.php
+@@ -50,7 +50,7 @@ class GoogleAnalyticsVisibilityPages extends ProcessPluginBase implements Contai
+   /**
+    * {@inheritdoc}
+    */
+-  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition, MigrationInterface $migration = NULL) {
++  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition, ?MigrationInterface $migration = NULL) {
+     $migration_configuration = [
+       'migration' => [
+         'd6_user_role',
+diff --git a/src/Plugin/migrate/process/GoogleAnalyticsVisibilityRoles.php b/src/Plugin/migrate/process/GoogleAnalyticsVisibilityRoles.php
+index 6884d9c..84df7ff 100644
+--- a/src/Plugin/migrate/process/GoogleAnalyticsVisibilityRoles.php
++++ b/src/Plugin/migrate/process/GoogleAnalyticsVisibilityRoles.php
+@@ -49,7 +49,7 @@ class GoogleAnalyticsVisibilityRoles extends ProcessPluginBase implements Contai
+   /**
+    * {@inheritdoc}
+    */
+-  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition, MigrationInterface $migration = NULL) {
++  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition, ?MigrationInterface $migration = NULL) {
+     $migration_configuration = [
+       'migration' => [
+         'd6_user_role',
+--
+GitLab

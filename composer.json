@@ -119,17 +119,16 @@
             "drupal/menu_block": {
                 "Issue #3089134: Ability to display the menu selected by the page": "https://www.drupal.org/files/issues/2025-10-10/menu_block-mulitple_menu_block-3089134-53.patch"
             },
-            "drupal/menu_breadcrumb": {
-                "Issue #3392139: Wrong breadcrumb due to route alterations": "https://www.drupal.org/files/issues/2026-03-24/menu_breadcrumb-3392139-43.patch"
-            },
             "drupal/menu_link": {
                 "Issue #2894298: Attempt to create field storage menu_link which is reserved by entity type node.": "https://www.drupal.org/files/issues/2019-07-23/menu_link-field-storage-2894298-11.patch",
-                "Issue #2907989: Problem creating pathauto joined paths": "https://git.drupalcode.org/-/project/8606/uploads/8e482d7ed6c6559b7f775c8254694f0e/wrong_joined_paths-2907989-10.patch"
+                "Issue #2907989: Problem creating pathauto joined paths": "https://git.drupalcode.org/-/project/8606/uploads/8e482d7ed6c6559b7f775c8254694f0e/wrong_joined_paths-2907989-10.patch",
+                "Issue #3571032: PHP 8.4 - Implicitly nullable via default value null deprecation": "https://www.drupal.org/files/issues/2026-02-02/3571032-php-8.4-mr-18.patch"
             },
             "drupal/menu_link_weight": {
                 "Issue #3456674: JavaScript error when adding a menu link and the node title field is not presented in the edit form": "https://www.drupal.org/files/issues/2024-06-24/js-error-when-node-title-is-missing-3456674-2.patch",
                 "Issue #3509158: AJAX not working on menu item edit form": "https://www.drupal.org/files/issues/2025-02-26/menu_link_weight-3509158-2.patch",
-                "Issue #3606998: Undefined array key 1 in Drupal\\menu_link_weight\\MenuParentFormSelector\\CshsMenuParentFormSelector->parentSelectElement()": "https://www.drupal.org/files/issues/2026-06-29/menu-link-weight-undefined-array-key-3606998-3.patch"
+                "Issue #3606998: Undefined array key 1 in Drupal\\menu_link_weight\\MenuParentFormSelector\\CshsMenuParentFormSelector->parentSelectElement()": "https://www.drupal.org/files/issues/2026-06-29/menu-link-weight-undefined-array-key-3606998-3.patch",
+                "Issue #3533912: PHP 8.4 - Implicitly nullable via default value null deprecation": "https://www.drupal.org/files/issues/2025-07-03/ot-php8.4-fix-implicit-nullable-deprecation_5.patch"
             },
             "drupal/menu_trail_by_path": {
                 "Issue #3099308: Menu Trail by Path: several issues": "https://www.drupal.org/files/issues/2025-10-15/menu_trail_by_path_issues-3099308-17.patch"
@@ -146,7 +145,8 @@
                 "Issue #2858877: Allow for block visibility rules (Patch 2)": "https://www.drupal.org/files/issues/2026-11-12/page_manager-block_visibility_conditions-resolver_service-2858877-84.patch"
             },
             "drupal/panels": {
-                "Issue #2769099: Block visibility conditions": "https://www.drupal.org/files/issues/2025-10-17/2769099-70.patch"
+                "Issue #2769099: Block visibility conditions": "https://www.drupal.org/files/issues/2025-10-17/2769099-70.patch",
+                "Issue #3644513: PHP 8.4: Explicitly mark $panels_display parameter as nullable in Panels IPE forms": "https://www.drupal.org/files/issues/2026-12-06/3644513-2.patch"
             },
             "drupal/paragraphs": {
                 "Issue #2868252: Consider adding a hook to Paragraphs::getSummary": "https://www.drupal.org/files/issues/2026-08-06/2868252-paragraph-summary-alter-60.patch",
@@ -164,6 +164,15 @@
             },
             "drupal/yoast_seo": {
                 "Issue #3537343: Snippet attribute javascript error": "https://www.drupal.org/files/issues/2025-08-07/3537343-MR-43_fix-javascript-error.patch"
+            },
+            "drupal/google_analytics": {
+                "Issue #3562288: PHP 8.4 - Implicit Nullable Parameters for Google Analytics": "patches/google_analytics--2026-12-07--3562288--mr-45--8fe75cb8.patch"
+            },
+            "drupal/simplesamlphp_auth": {
+                "Issue #3625594: Make nullable types explicit": "patches/simplesamlphp_auth--2026-12-07--3625594--mr-57--b907b9c5.patch"
+            },
+            "drupal/workbench_moderation_actions": {
+                "Issue #3582679: PHP 8.4 deprecation: explicitly mark nullable parameters in StateChange action plugin": "patches/workbench_moderation_actions--2026-12-07--3582679--mr-12--9056f70b.patch"
             }
         },
         "composer-patches": {
@@ -200,7 +209,7 @@
         "drupal/conditional_fields": "4.0.0-alpha6",
         "drupal/config_update": "2.0.0-alpha4",
         "drupal/contact_storage": "1.5.0",
-        "drupal/context": "5.0.0-rc2",
+        "drupal/context": "5.0.0-rc4",
         "drupal/core-composer-scaffold": "~11.4",
         "drupal/core-recommended": "~11.4",
         "drupal/country": "2.2.1",
@@ -252,7 +261,7 @@
         "drupal/media_library_edit": "^3.0.5",
         "drupal/memcache": "2.9",
         "drupal/menu_block": "1.14",
-        "drupal/menu_breadcrumb": "2.0.1",
+        "drupal/menu_breadcrumb": "2.0.4",
         "drupal/menu_firstchild": "2.2.0",
         "drupal/menu_link": "2.0.7",
         "drupal/menu_link_field_attributes": "2.0.1",
