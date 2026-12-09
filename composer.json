@@ -266,7 +266,7 @@
         "drupal/node_edit_redirect": "2.0.0",
         "drupal/office_hours": "1.29",
         "drupal/onomasticon": "2.2.5",
-        "drupal/openfed_social": "1.10",
+        "drupal/openfed_social": "^2.0",
         "drupal/optional_end_date": "2.0.0",
         "drupal/orejime_videos": "^1.1.1",
         "drupal/override_node_options": "2.9",
