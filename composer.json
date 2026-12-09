@@ -238,7 +238,7 @@
         "drupal/geofield": "^10.3",
         "drupal/google_analytics": "4.0.3",
         "drupal/honeypot": "2.2.2",
-        "drupal/image_effects": "4.0.0",
+        "drupal/image_effects": "5.0.1",
         "drupal/image_widget_crop": "3.0.0",
         "drupal/imce": "^3.1.5",
         "drupal/inline_entity_form": "3.1.0",
