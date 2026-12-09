@@ -38,7 +38,6 @@
         "installer-types": [
             "openfed-ckeditor-plugin",
             "openfed-ckeditor-template",
-            "simplesamlphp-module",
             "theme-library"
         ],
         "installer-paths": {
@@ -64,9 +63,6 @@
             ],
             "docroot/libraries/ckeditor/plugins/{$name}": [
                 "type:openfed-ckeditor-plugin"
-            ],
-            "docroot/libraries/simplesamlphp/modules/{$name}": [
-                "type:simplesamlphp-module"
             ]
         },
         "drupal-scaffold": {
@@ -317,7 +313,6 @@
         "drupal/seckit": "2.0.*",
         "drupal/securelogin": "1.21",
         "drupal/simple_sitemap": "4.2.2",
-        "drupal/simplesamlphp_auth": "4.0.1",
         "drupal/sitemap": "2.4",
         "drupal/smart_trim": "2.2.2",
         "drupal/social_media_links": "2.10",
@@ -368,14 +363,12 @@
             "php": "8.1"
         },
         "allow-plugins": {
-            "simplesamlphp/composer-module-installer": true,
             "composer/installers": true,
             "oomphinc/composer-installers-extender": true,
             "cweagans/composer-patches": true,
             "drupal/console-extend-plugin": true,
             "drupal/core-composer-scaffold": true,
             "dealerdirect/phpcodesniffer-composer-installer": true,
-            "simplesamlphp/composer-xmlprovider-installer": true,
             "symfony/runtime": false
         }
     }
