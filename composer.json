@@ -109,6 +109,9 @@
             "drupal/google_analytics": {
                 "Issue #3562288: PHP 8.4 - Implicit Nullable Parameters for Google Analytics": "https://raw.githubusercontent.com/openfed/openfed-patches/refs/tags/1.0.1/google_analytics--2026-12-07--3562288--mr-45--8fe75cb8.patch"
             },
+            "drupal/image_effects": {
+                "Issue #3577250: PHP 8.4 deprecation fix": "https://raw.githubusercontent.com/openfed/openfed-patches/refs/tags/1.0.1/image_effects--2026-12-09--3577250--mr-88--234b9124.patch"
+            },
             "drupal/inline_entity_form": {
                 "Issue #2822764: Support adding new entities when translating": "https://raw.githubusercontent.com/openfed/openfed-patches/refs/tags/1.0.1/inline_entity_form--2026-12-03--2822764--mr-174--268f935b.patch"
             },
