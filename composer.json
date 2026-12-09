@@ -192,7 +192,6 @@
         "drupal/better_exposed_filters": "7.2.0",
         "drupal/block_class": "4.0.2",
         "drupal/book": "^2.0",
-        "drupal/bootstrap": "3.45",
         "drupal/ckeditor5_paste_filter": "^1.1",
         "drupal/ckeditor5_plugin_pack": "^1.4",
         "drupal/ckeditor_abbreviation": "^5.0",
