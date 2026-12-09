@@ -38,7 +38,6 @@
     },
     "extra": {
         "installer-types": [
-            "simplesamlphp-module",
             "theme-library"
         ],
         "installer-paths": {
@@ -60,9 +59,6 @@
             ],
             "drush/contrib/{$name}": [
                 "type:drupal-drush"
-            ],
-            "docroot/libraries/simplesamlphp/modules/{$name}": [
-                "type:simplesamlphp-module"
             ]
         },
         "drupal-scaffold": {
@@ -153,9 +149,6 @@
             "drupal/paragraphs_asymmetric_translation_widgets": {
                 "Issue #3558026: Paragraphs_asymmetric_translation_widgets combined patch": "https://www.drupal.org/files/issues/2026-10-27/paragraphs-asymmetric-translation-widgets-3558026-combined-3.patch",
                 "Issue #3581868: Missing required mark when field is required.": "https://www.drupal.org/files/issues/2026-03-27/paragraphs-asymmetric-translation-widgets-missing-required-asteriks-3581868-3.patch"
-            },
-            "drupal/simplesamlphp_auth": {
-                "Issue #3625594: Make nullable types explicit": "https://raw.githubusercontent.com/openfed/openfed-patches/refs/tags/1.0.1/simplesamlphp_auth--2026-12-07--3625594--mr-57--b907b9c5.patch"
             },
             "drupal/token": {
                 "Issue #2945272: Bulk generating nodes with [node:content-type]/[node:title]": "https://www.drupal.org/files/issues/2025-09-10/2945272-19.patch"
@@ -293,7 +286,6 @@
         "drupal/seckit": "2.0.*",
         "drupal/securelogin": "1.21",
         "drupal/simple_sitemap": "4.2.3",
-        "drupal/simplesamlphp_auth": "4.1.0",
         "drupal/sitemap": "2.6",
         "drupal/smart_trim": "2.3.2",
         "drupal/social_media_links": "2.12",
@@ -359,8 +351,6 @@
             "oomphinc/composer-installers-extender": false,
             "php-http/discovery": true,
             "phpstan/extension-installer": true,
-            "simplesamlphp/composer-module-installer": true,
-            "simplesamlphp/composer-xmlprovider-installer": true,
             "symfony/runtime": true,
             "tbachert/spi": true
         }
