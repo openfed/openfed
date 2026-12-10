@@ -1,5 +1,10 @@
 CHANGELOG
 =========
+10 December 2026 - Version 13.6.13
+------------------------------
+- Bumped PHP platform requirement to 8.3
+- Removed simpleSAMLphp from Openfed in favor of project-specific implementations
+
 3 December 2026 - Version 13.6.12
 ------------------------------
 - Fixed field_group patches URL
