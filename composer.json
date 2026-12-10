@@ -311,7 +311,7 @@
         "drupal/views_bulk_operations": "4.4.9",
         "drupal/views_slideshow": "5.0.1",
         "drupal/wba_menu_link": "^3.0",
-        "drupal/webform": "^6.3.1",
+        "drupal/webform": "^6.3.2",
         "drupal/webform_encrypt": "^2.0@beta",
         "drupal/webform_translation_permissions": "2.1.0",
         "drupal/weight": "3.7",
