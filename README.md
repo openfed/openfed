@@ -32,7 +32,7 @@ The current installer configuration requires PHP 8.1+ and Composer 2.3+.
 `composer/installers` handles Drupal packages; its custom path support does not
 extend to arbitrary package types. Openfed uses
 `mnsami/composer-custom-directory-installer` ^2.3 for the configured
-`theme-library` and `simplesamlphp-module` types.
+`theme-library` type.
 Enable both plugins in the root project's `config.allow-plugins`.
 
 Openfed replaces version 2 of `oomphinc/composer-installers-extender` because
@@ -49,7 +49,7 @@ into the root project's existing `extra` settings:
 
 ```json
 {
-    "installer-types": ["theme-library", "simplesamlphp-module"],
+    "installer-types": ["theme-library"],
     "installer-paths": {
         "docroot/themes/custom/example_theme/{$name}": [
             "smillart/framework-sass-source-files"
@@ -66,23 +66,9 @@ type matches with the replacement plugin, regardless of rule order.
 `InstalledVersions::getInstalledPackagesByType()` can discover packages but does
 not extract or relocate them into a theme.
 
-For SimpleSAMLphp, the existing configuration is retained: `simplesamlphp-module`
-remains in `extra.installer-types`, with this custom installation rule:
-
-```json
-"docroot/libraries/simplesamlphp/modules/{$name}": [
-    "type:simplesamlphp-module"
-]
-```
-
-This preserves the configured custom path rather than migrating SimpleSAMLphp
-placement as part of the installer replacement. The native
-`simplesamlphp/composer-module-installer` also remains enabled and can take
-precedence: in the clean-install check, it installed modules under
-`vendor/simplesamlphp/simplesamlphp/modules/<module>` and assets under
-`vendor/simplesamlphp/simplesamlphp/public/assets/`. The retained custom rule
-therefore does not guarantee that modules are installed under `docroot/libraries`;
-verify the effective paths for the deployment's installed plugins.
+SimpleSAMLphp is no longer bundled with Openfed. Projects that need it must
+require `drupal/simplesamlphp_auth` and configure the SimpleSAMLphp installers
+in their own root `composer.json`.
 
 ### Composer patches
 
