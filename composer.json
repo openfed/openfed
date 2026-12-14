@@ -157,7 +157,7 @@
                 "Issue #3196304: Video Embed Field - youtube requests using https instead": "https://www.drupal.org/files/issues/2021-02-03/fix_thumbnail_download-3196304-2.patch"
             },
             "drupal/webform": {
-                "Issue #3626842: Anonymous users can no longer reuse uploaded files when File Entity is enabled (regression in 6.3.1)": "https://raw.githubusercontent.com/openfed/openfed-patches/refs/tags/1.0.5/webform--2026-12-14--3626842--mr-955--fa163d52.patch"
+                "Issue #3626842: Anonymous users can no longer reuse uploaded files when File Entity is enabled (regression in 6.3.1)": "https://raw.githubusercontent.com/openfed/openfed-patches/refs/tags/1.0.5/webform-6.3.2--2026-12-14--3626842--mr-955--fa163d52.patch"
             },
             "drupal/workbench_moderation_actions": {
                 "Issue #3582679: PHP 8.4 deprecation: explicitly mark nullable parameters in StateChange action plugin": "https://raw.githubusercontent.com/openfed/openfed-patches/refs/tags/1.0.5/workbench_moderation_actions--2026-12-07--3582679--mr-12--9056f70b.patch"
