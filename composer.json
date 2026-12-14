@@ -176,6 +176,9 @@
             "drupal/video_embed_field": {
                 "Issue #3196304: Video Embed Field - youtube requests using https instead": "https://www.drupal.org/files/issues/2021-02-03/fix_thumbnail_download-3196304-2.patch"
             },
+            "drupal/webform": {
+                "Issue #3626842: Anonymous users can no longer reuse uploaded files when File Entity is enabled (regression in 6.3.1)": "https://git.drupalcode.org/project/webform/-/merge_requests/955.patch"
+            },
             "drupal/yoast_seo": {
                 "Issue #3537343: Snippet attribute javascript error": "https://www.drupal.org/files/issues/2025-08-07/3537343-MR-43_fix-javascript-error.patch"
             }
@@ -337,7 +340,7 @@
         "drupal/views_bulk_operations": "4.4.0-beta1",
         "drupal/views_slideshow": "5.0.1",
         "drupal/wba_menu_link": "^2.0",
-        "drupal/webform": "^6.3@beta",
+        "drupal/webform": "^6.3.2",
         "drupal/webform_encrypt": "2.0.0-alpha1",
         "drupal/webform_translation_permissions": "2.1.0",
         "drupal/weight": "3.6",
