@@ -97,19 +97,19 @@
                 "Issue #3057943: Set target page URL": "https://www.drupal.org/files/issues/2026-10-27/facets-set_base_path-3057943-36.patch"
             },
             "drupal/field_group": {
-                "Issue #3160987: Form required class missing from horizontal field groups in Claro": "https://raw.githubusercontent.com/openfed/openfed-patches/refs/tags/1.0.2/field_group--2026-12-09--3160987--mr-108--492466e2.patch"
+                "Issue #3160987: Form required class missing from horizontal field groups in Claro": "https://raw.githubusercontent.com/openfed/openfed-patches/refs/tags/1.0.3/field_group--2026-12-09--3160987--mr-108--492466e2.patch"
             },
             "drupal/file_entity": {
                 "Issue #3277484: Wrong encoding on Download link formatter": "https://www.drupal.org/files/issues/2026-10-27/fix_download_link_encoding-3277484-4.patch"
             },
             "drupal/google_analytics": {
-                "Issue #3562288: PHP 8.4 - Implicit Nullable Parameters for Google Analytics": "https://raw.githubusercontent.com/openfed/openfed-patches/refs/tags/1.0.2/google_analytics--2026-12-07--3562288--mr-45--8fe75cb8.patch"
+                "Issue #3562288: PHP 8.4 - Implicit Nullable Parameters for Google Analytics": "https://raw.githubusercontent.com/openfed/openfed-patches/refs/tags/1.0.3/google_analytics--2026-12-07--3562288--mr-45--8fe75cb8.patch"
             },
             "drupal/image_effects": {
-                "Issue #3577250: PHP 8.4 deprecation fix": "https://raw.githubusercontent.com/openfed/openfed-patches/refs/tags/1.0.2/image_effects--2026-12-09--3577250--mr-88--234b9124.patch"
+                "Issue #3577250: PHP 8.4 deprecation fix": "https://raw.githubusercontent.com/openfed/openfed-patches/refs/tags/1.0.3/image_effects--2026-12-09--3577250--mr-88--234b9124.patch"
             },
             "drupal/inline_entity_form": {
-                "Issue #2822764: Support adding new entities when translating": "https://raw.githubusercontent.com/openfed/openfed-patches/refs/tags/1.0.2/inline_entity_form--2026-12-03--2822764--mr-174--268f935b.patch"
+                "Issue #2822764: Support adding new entities when translating": "https://raw.githubusercontent.com/openfed/openfed-patches/refs/tags/1.0.3/inline_entity_form--2026-12-03--2822764--mr-174--268f935b.patch"
             },
             "drupal/language_selection_page": {
                 "Issue #3416302: Document/create update hook for blacklisted paths": "https://www.drupal.org/files/issues/2025-04-29/language_selection_page-blacklist_paths_update_hook-3416302-4.patch"
@@ -157,10 +157,10 @@
                 "Issue #3196304: Video Embed Field - youtube requests using https instead": "https://www.drupal.org/files/issues/2021-02-03/fix_thumbnail_download-3196304-2.patch"
             },
             "drupal/webform": {
-                "Issue #3626842: Anonymous users can no longer reuse uploaded files when File Entity is enabled (regression in 6.3.1)": "https://git.drupalcode.org/project/webform/-/merge_requests/955.patch"
+                "Issue #3626842: Anonymous users can no longer reuse uploaded files when File Entity is enabled (regression in 6.3.1)": "https://raw.githubusercontent.com/openfed/openfed-patches/refs/tags/1.0.3/webform--2026-12-14--3626842--mr-955--fa163d52.patch"
             },
             "drupal/workbench_moderation_actions": {
-                "Issue #3582679: PHP 8.4 deprecation: explicitly mark nullable parameters in StateChange action plugin": "https://raw.githubusercontent.com/openfed/openfed-patches/refs/tags/1.0.2/workbench_moderation_actions--2026-12-07--3582679--mr-12--9056f70b.patch"
+                "Issue #3582679: PHP 8.4 deprecation: explicitly mark nullable parameters in StateChange action plugin": "https://raw.githubusercontent.com/openfed/openfed-patches/refs/tags/1.0.3/workbench_moderation_actions--2026-12-07--3582679--mr-12--9056f70b.patch"
             },
             "drupal/yoast_seo": {
                 "Issue #3537343: Snippet attribute javascript error": "https://www.drupal.org/files/issues/2025-08-07/3537343-MR-43_fix-javascript-error.patch"
