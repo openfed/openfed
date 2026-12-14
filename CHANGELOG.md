@@ -1,5 +1,9 @@
 CHANGELOG
 =========
+14 December 2026 - Version 12.6.10
+------------------------------
+- Bumped webform to 6.3.2
+
 3 December 2026 - Version 12.6.9
 ------------------------------
 - Bumped allowed_formats to 3.0.2 to address SA-CONTRIB-2026-372
