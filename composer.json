@@ -177,7 +177,7 @@
                 "Issue #3196304: Video Embed Field - youtube requests using https instead": "https://www.drupal.org/files/issues/2021-02-03/fix_thumbnail_download-3196304-2.patch"
             },
             "drupal/webform": {
-                "Issue #3626842: Anonymous users can no longer reuse uploaded files when File Entity is enabled (regression in 6.3.1)": "https://git.drupalcode.org/project/webform/-/merge_requests/955.patch"
+                "Issue #3626842: Anonymous users can no longer reuse uploaded files when File Entity is enabled (regression in 6.3.1)": "https://raw.githubusercontent.com/openfed/openfed-patches/refs/tags/1.0.2/webform--2026-12-14--3626842--mr-955--fa163d52%20.patch"
             },
             "drupal/yoast_seo": {
                 "Issue #3537343: Snippet attribute javascript error": "https://www.drupal.org/files/issues/2025-08-07/3537343-MR-43_fix-javascript-error.patch"
