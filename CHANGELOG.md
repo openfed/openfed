@@ -1,5 +1,9 @@
 CHANGELOG
 =========
+14 December 2026 - Version 13.6.14
+------------------------------
+- Bumped webform to 6.3.2
+
 10 December 2026 - Version 13.6.13
 ------------------------------
 - Bumped PHP platform requirement to 8.3
