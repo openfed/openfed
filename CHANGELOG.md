@@ -1,5 +1,9 @@
 CHANGELOG
 =========
+14 December 2026 - Version 12.6.11
+------------------------------
+- update webform patch URL
+
 14 December 2026 - Version 12.6.10
 ------------------------------
 - Bumped webform to 6.3.2
