@@ -1,6 +1,10 @@
 CHANGELOG
 =========
 
+23 December 2026 - Version 14.0.0-alpha6
+------------------------------
+- Fix incorrect local patches
+
 3 December 2026 - Version 14.0.0-alpha5
 ------------------------------
 - Applied a locally maintained Composer patch and refreshed the Page Manager patches.
